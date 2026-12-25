@@ -121,13 +121,15 @@ async function saveProfile() {
 
 function accountMode(mode) {
   const registering = mode === 'register';
+  const viewingProfile = mode === 'profile';
   document.querySelector('#registerForm').hidden = !registering;
-  document.querySelector('#loginForm').hidden = registering;
+  document.querySelector('#loginForm').hidden = registering || viewingProfile;
+  document.querySelector('.account-tabs').hidden = viewingProfile;
   document.querySelector('#registerTab').classList.toggle('selected', registering);
   document.querySelector('#loginTab').classList.toggle('selected', !registering);
   document.querySelector('#accountHeading').innerHTML = lang === 'en'
-    ? (registering ? 'Create your hunter profile' : 'Sign in to your profile')
-    : (registering ? 'Buat profil hunter' : 'Masuk ke profil');
+    ? (viewingProfile ? 'Your hunter profile' : registering ? 'Create your hunter profile' : 'Sign in to your profile')
+    : (viewingProfile ? 'Profil hunter kamu' : registering ? 'Buat profil hunter' : 'Masuk ke profil');
   document.querySelector('#accountMessage').textContent = '';
 }
 
@@ -197,7 +199,7 @@ document.querySelector('#resendConfirmation').addEventListener('click', async ()
 });
 
 document.querySelector('#accountButton').onclick = () => {
-  accountMode(profile ? 'login' : 'register');
+  accountMode(profile ? 'profile' : 'register');
   accountOverlay.classList.add('open');
 };
 document.querySelector('#registerTab').onclick = () => accountMode('register');
