@@ -154,8 +154,8 @@ document.querySelector('#registerForm').addEventListener('submit', async event =
       render();
       say(lang === 'en' ? 'Hunter account created and synced.' : 'Akun hunter dibuat dan tersinkron.');
     } else {
-      accountMessage('Check your email to confirm the account, then sign in here.', 'Cek email untuk konfirmasi akun, lalu masuk dari sini.');
       accountMode('login');
+      accountMessage('Check your email to confirm the account, then sign in here.', 'Cek email untuk konfirmasi akun, lalu masuk dari sini.');
       document.querySelector('#loginEmail').value = email;
     }
   } catch (error) {
@@ -183,6 +183,17 @@ document.querySelector('#loginForm').addEventListener('submit', async event => {
   } finally {
     button.disabled = false;
   }
+});
+
+document.querySelector('#resendConfirmation').addEventListener('click', async () => {
+  const email = document.querySelector('#loginEmail').value.trim();
+  if (!email) {
+    accountMessage('Enter your email first.', 'Isi email dulu.');
+    return;
+  }
+  const { error } = await supabaseClient.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin } });
+  if (error) accountMessage(error.message);
+  else accountMessage('Confirmation email sent. Check your inbox and spam folder.', 'Email konfirmasi dikirim. Cek inbox dan folder spam.');
 });
 
 document.querySelector('#accountButton').onclick = () => {
