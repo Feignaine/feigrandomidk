@@ -37,7 +37,7 @@
     <!-- STATUS / HOME VIEW -->
     <section class="view active" id="view-status">
       <div class="hero-grid">
-        <div class="hunter-card">
+        <div class="hunter-card rank-e" id="hunterCard">
           <div class="hunter-top">
             <div>
               <div class="eyebrow" data-en="// HUNTER STATUS" data-id="// STATUS HUNTER">// HUNTER STATUS</div>
@@ -101,32 +101,7 @@
             <h2 data-en="Daily Quests" data-id="Misi Harian">Daily Quests</h2>
             <span id="questCount">0 / 3 COMPLETE</span>
           </div>
-          <div class="panel">
-            <label class="quest">
-              <input class="check" type="checkbox" data-quest="Wake up before 7 AM" data-xp="50" />
-              <span class="quest-copy">
-                <b data-en="Wake up before 7 AM" data-id="Bangun sebelum jam 7">Wake up before 7 AM</b>
-                <small data-en="Discipline // stat: FOC" data-id="Disiplin // stat: FOC">Discipline // stat: FOC</small>
-              </span>
-              <span class="xp-tag">+50 XP</span>
-            </label>
-            <label class="quest">
-              <input class="check" type="checkbox" data-quest="Move your body for 20 minutes" data-xp="75" />
-              <span class="quest-copy">
-                <b data-en="Complete a workout session" data-id="Selesaikan 1 sesi latihan">Complete a workout session</b>
-                <small data-en="Physical training // stat: STR" data-id="Latihan fisik // stat: STR">Physical training // stat: STR</small>
-              </span>
-              <span class="xp-tag">+75 XP</span>
-            </label>
-            <label class="quest">
-              <input class="check" type="checkbox" data-quest="Read or study for 15 minutes" data-xp="50" />
-              <span class="quest-copy">
-                <b data-en="Read or study for 15 minutes" data-id="Baca atau belajar 15 menit">Read or study for 15 minutes</b>
-                <small data-en="Sharpen focus // stat: INT" data-id="Asah fokus // stat: INT">Sharpen focus // stat: INT</small>
-              </span>
-              <span class="xp-tag">+50 XP</span>
-            </label>
-          </div>
+          <div class="panel" id="questList"></div>
         </section>
 
         <section>
@@ -139,6 +114,14 @@
           </div>
         </section>
       </div>
+
+      <section>
+        <div class="section-head">
+          <h2 data-en="Rank Rewards &amp; Unlocks" data-id="Reward &amp; Buka Rank">Rank Rewards &amp; Unlocks</h2>
+          <span id="xpBonusBadge" data-en="XP BONUS: +0%" data-id="BONUS XP: +0%">XP BONUS: +0%</span>
+        </div>
+        <div class="rank-ladder" id="rankLadder"></div>
+      </section>
     </section>
 
     <!-- WORKOUT / ROUTINES VIEW (HEVY STYLE) -->

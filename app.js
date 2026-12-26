@@ -2,7 +2,6 @@ const SUPABASE_URL = 'https://wmpeiiauqbnqtswqdqlk.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KCJlw-8yqBvwtgtZHPUmLg_TJlJ-UMC';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-const checks = [...document.querySelectorAll('.check')];
 const toast = document.querySelector('#toast');
 const accountOverlay = document.querySelector('#accountOverlay');
 const localProfileKey = 'feigProfilesV1';
@@ -190,15 +189,23 @@ function computeStreak() {
 
 function rankInfo(totalXp) {
   const level = 4 + Math.floor(totalXp / 500);
-  let rank = 'E';
-  let title = lang === 'en' ? 'AWAKENED HUNTER' : 'HUNTER BANGKIT';
-  let next = 'D';
-  if (level >= 30) { rank = 'S'; title = 'SHADOW MONARCH'; next = 'MAX'; }
-  else if (level >= 22) { rank = 'A'; title = lang === 'en' ? 'NATIONAL ELITE' : 'ELIT NASIONAL'; next = 'S'; }
-  else if (level >= 15) { rank = 'B'; title = lang === 'en' ? 'VANGUARD KNIGHT' : 'KSATRIA GARDA'; next = 'A'; }
-  else if (level >= 10) { rank = 'C'; title = lang === 'en' ? 'STRIKER' : 'PENYERANG'; next = 'B'; }
-  else if (level >= 5) { rank = 'D'; title = lang === 'en' ? 'SHADOW SCOUT' : 'PENGINTAI BAYANGAN'; next = 'C'; }
-  return { level, rank, title, next };
+  let tier = RANK_TIERS[0];
+  let nextTier = RANK_TIERS[1] || null;
+  for (let i = 0; i < RANK_TIERS.length; i++) {
+    if (level >= RANK_TIERS[i].minLevel) {
+      tier = RANK_TIERS[i];
+      nextTier = RANK_TIERS[i + 1] || null;
+    }
+  }
+  return {
+    level,
+    rank: tier.rank,
+    title: lang === 'en' ? tier.titleEn : tier.titleId,
+    next: nextTier ? nextTier.rank : 'MAX',
+    nextLevel: nextTier ? nextTier.minLevel : null,
+    xpBonus: tier.xpBonus,
+    auraClass: tier.auraClass
+  };
 }
 
 function setLanguage(next) {
@@ -236,22 +243,31 @@ function render() {
     void saveProfile();
   }
   const completed = profile?.completed || [];
-  checks.forEach(check => { check.checked = completed.includes(check.dataset.quest); });
-  const done = checks.filter(check => check.checked).length;
   const total = profile ? Number(profile.xpTotal) || 320 : 320;
-  const { level, rank, title, next } = rankInfo(total);
+  const { level, rank, title, next, nextLevel, xpBonus, auraClass } = rankInfo(total);
   const progress = total % 500;
 
-  document.querySelector('#questCount').textContent = lang === 'en' ? `${done} / 3 COMPLETE` : `${done} / 3 SELESAI`;
+  const hunterCard = document.querySelector('#hunterCard');
+  if (hunterCard) {
+    hunterCard.classList.remove('rank-e', 'rank-d', 'rank-c', 'rank-b', 'rank-a', 'rank-s');
+    hunterCard.classList.add(auraClass);
+  }
+
   document.querySelector('#xpLabel').textContent = `${progress} / 500 XP`;
-  document.querySelector('#xpNextLabel').textContent = next === 'MAX' ? 'MAX RANK' : `${lang === 'en' ? 'NEXT RANK' : 'RANK BERIKUT'}: ${next}`;
+  document.querySelector('#xpNextLabel').textContent = next === 'MAX'
+    ? 'MAX RANK'
+    : `${lang === 'en' ? 'NEXT RANK' : 'RANK BERIKUT'}: ${next} (LV ${nextLevel})`;
   document.querySelector('#xpBar').style.width = `${progress / 5}%`;
   document.querySelector('#levelLabel').textContent = `LEVEL ${String(level).padStart(2, '0')}`;
   document.querySelector('#rankLetter').textContent = rank;
   document.querySelector('#rankTitle').textContent = title;
+  document.querySelector('#xpBonusBadge').textContent = `${lang === 'en' ? 'XP BONUS' : 'BONUS XP'}: +${Math.round(xpBonus * 100)}%`;
   document.querySelector('#hunterNamePill').textContent = profile ? profile.name.toUpperCase() : 'GUEST';
   document.querySelector('#accountButton .profile-label').textContent = profile ? profile.name : 'ACCOUNT';
   document.querySelector('#closeAccountBtn').hidden = !profile;
+
+  renderQuests(level, completed);
+  renderRankLadder(level, rank);
 
   const current = document.querySelector('#accountCurrent');
   current.hidden = !profile;
@@ -274,6 +290,146 @@ function render() {
   renderRoutines();
   renderHistory();
   renderProgress();
+}
+
+function renderQuests(level, completed) {
+  const list = document.querySelector('#questList');
+  list.replaceChildren();
+  const unlocked = RANK_QUESTS.filter(q => level >= q.minLevel);
+  const nextLocked = RANK_QUESTS.filter(q => level < q.minLevel);
+  const nextMin = nextLocked.length ? nextLocked[0].minLevel : null;
+  const preview = nextMin ? nextLocked.filter(q => q.minLevel === nextMin).slice(0, 2) : [];
+
+  const doneCount = unlocked.filter(q => completed.includes(q.id)).length;
+  document.querySelector('#questCount').textContent =
+    `${doneCount} / ${unlocked.length} ${lang === 'en' ? 'COMPLETE' : 'SELESAI'}`;
+
+  unlocked.forEach(q => {
+    const label = document.createElement('label');
+    label.className = 'quest';
+
+    const cb = document.createElement('input');
+    cb.className = 'check';
+    cb.type = 'checkbox';
+    cb.checked = completed.includes(q.id);
+    cb.onchange = async () => {
+      if (!user || !profile) {
+        cb.checked = false;
+        accountMode('register');
+        accountOverlay.classList.add('open');
+        return;
+      }
+      const prevRank = rankInfo(Number(profile.xpTotal) || 320).rank;
+      const set = new Set(profile.completed || []);
+      if (cb.checked && !set.has(q.id)) {
+        set.add(q.id);
+        profile.xpTotal = (Number(profile.xpTotal) || 320) + q.xp;
+      } else if (!cb.checked && set.has(q.id)) {
+        set.delete(q.id);
+        profile.xpTotal = Math.max(320, (Number(profile.xpTotal) || 320) - q.xp);
+      }
+      profile.completed = [...set];
+      profile.questDate = todayJakarta();
+      const newRank = rankInfo(profile.xpTotal).rank;
+      render();
+      await saveProfile();
+      if (cb.checked && newRank !== prevRank) {
+        say(lang === 'en'
+          ? `RANK UP! You reached ${newRank}-Rank! New quests & rewards unlocked!`
+          : `RANK UP! Kamu naik ke Rank ${newRank}! Misi & reward baru terbuka!`);
+      } else {
+        say(lang === 'en'
+          ? (cb.checked ? `Quest complete! +${q.xp} XP` : 'Quest unchecked.')
+          : (cb.checked ? `Misi selesai! +${q.xp} XP` : 'Misi dibuka kembali.'));
+      }
+    };
+
+    const copy = document.createElement('span');
+    copy.className = 'quest-copy';
+    const b = document.createElement('b');
+    const badge = document.createElement('span');
+    badge.className = `rank-q-badge rank-${q.rank}`;
+    badge.textContent = q.rank;
+    b.append(badge, document.createTextNode(lang === 'en' ? q.en : q.idLabel));
+    const sm = document.createElement('small');
+    sm.textContent = lang === 'en' ? q.subEn : q.subId;
+    copy.append(b, sm);
+
+    const xp = document.createElement('span');
+    xp.className = 'xp-tag';
+    xp.textContent = `+${q.xp} XP`;
+
+    label.append(cb, copy, xp);
+    list.append(label);
+  });
+
+  preview.forEach(q => {
+    const row = document.createElement('div');
+    row.className = 'quest locked';
+    const lock = document.createElement('span');
+    lock.textContent = '🔒';
+    lock.style.fontSize = '15px';
+    lock.style.width = '19px';
+    lock.style.textAlign = 'center';
+
+    const copy = document.createElement('span');
+    copy.className = 'quest-copy';
+    const b = document.createElement('b');
+    const badge = document.createElement('span');
+    badge.className = `rank-q-badge rank-${q.rank}`;
+    badge.textContent = q.rank;
+    b.append(badge, document.createTextNode(lang === 'en' ? q.en : q.idLabel));
+    const sm = document.createElement('small');
+    sm.textContent = lang === 'en'
+      ? `Unlocks at ${q.rank}-Rank (Lv ${q.minLevel})`
+      : `Terbuka di Rank ${q.rank} (Lv ${q.minLevel})`;
+    copy.append(b, sm);
+
+    const xp = document.createElement('span');
+    xp.className = 'xp-tag';
+    xp.textContent = `+${q.xp} XP`;
+
+    row.append(lock, copy, xp);
+    list.append(row);
+  });
+}
+
+function renderRankLadder(level, currentRank) {
+  const wrap = document.querySelector('#rankLadder');
+  if (!wrap) return;
+  wrap.replaceChildren();
+
+  RANK_TIERS.forEach(tier => {
+    const isUnlocked = level >= tier.minLevel;
+    const isCurrent = tier.rank === currentRank;
+    const card = document.createElement('article');
+    card.className = `rank-tier-card${isUnlocked ? ' unlocked' : ''}${isCurrent ? ' current' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'rank-tier-top';
+    const letter = document.createElement('span');
+    letter.className = 'rank-tier-letter';
+    letter.textContent = `${tier.rank}-RANK`;
+
+    const status = document.createElement('span');
+    status.className = 'rank-tier-status';
+    if (isCurrent) status.textContent = lang === 'en' ? 'CURRENT' : 'SAAT INI';
+    else if (isUnlocked) status.textContent = lang === 'en' ? 'UNLOCKED' : 'TERBUKA';
+    else status.textContent = `LV ${tier.minLevel}`;
+
+    top.append(letter, status);
+
+    const title = document.createElement('div');
+    title.className = 'rank-tier-title';
+    title.textContent = lang === 'en' ? tier.titleEn : tier.titleId;
+
+    const reward = document.createElement('div');
+    reward.className = 'rank-tier-reward';
+    reward.textContent = lang === 'en' ? tier.rewardEn : tier.rewardId;
+
+    card.append(top, title, reward);
+    wrap.append(card);
+  });
 }
 
 function renderAttributeBars(weekSessions) {
@@ -892,7 +1048,9 @@ async function finishWorkout() {
     return;
   }
 
-  const xpEarned = Math.min(250, 40 + totalSets * 8 + prs.length * 25);
+  const prevInfo = rankInfo(Number(profile.xpTotal) || 320);
+  const baseXp = Math.min(250, 40 + totalSets * 8 + prs.length * 25);
+  const xpEarned = Math.round(baseXp * (1 + prevInfo.xpBonus));
   const payload = JSON.stringify({
     v: 1,
     t: title,
@@ -915,6 +1073,8 @@ async function finishWorkout() {
 
     workouts.unshift(data);
     profile.xpTotal = (Number(profile.xpTotal) || 320) + xpEarned;
+    const newInfo = rankInfo(profile.xpTotal);
+    const rankedUp = newInfo.rank !== prevInfo.rank;
     await saveProfile();
 
     stopRestTimer();
@@ -931,9 +1091,17 @@ async function finishWorkout() {
     document.querySelector('#clearDuration').textContent = `${durationMin} min`;
     document.querySelector('#clearVolume').textContent = `${formatKg(totalVol)} kg`;
     document.querySelector('#clearSets').textContent = totalSets;
-    document.querySelector('#clearXP').textContent = `+${xpEarned} XP`;
+    document.querySelector('#clearXP').textContent = prevInfo.xpBonus > 0
+      ? `+${xpEarned} XP (+${Math.round(prevInfo.xpBonus * 100)}%)`
+      : `+${xpEarned} XP`;
     const prWrap = document.querySelector('#clearPRs');
     prWrap.replaceChildren();
+    if (rankedUp) {
+      const rChip = document.createElement('span');
+      rChip.className = 'chip pr';
+      rChip.textContent = `▲ RANK UP: ${newInfo.rank}-RANK (${newInfo.title})`;
+      prWrap.append(rChip);
+    }
     prs.forEach(name => {
       const chip = document.createElement('span');
       chip.className = 'chip pr';
@@ -1317,29 +1485,6 @@ document.querySelector('#resendConfirmation').addEventListener('click', async ()
   if (error) accountMessage(error.message);
   else accountMessage('Confirmation email sent.', 'Email konfirmasi dikirim.');
 });
-
-checks.forEach(check => check.addEventListener('change', async () => {
-  if (!user || !profile) {
-    check.checked = false;
-    accountMode('register');
-    accountOverlay.classList.add('open');
-    return;
-  }
-  const completed = new Set(profile.completed || []);
-  const amount = Number(check.dataset.xp);
-  if (check.checked && !completed.has(check.dataset.quest)) {
-    completed.add(check.dataset.quest);
-    profile.xpTotal += amount;
-  } else if (!check.checked && completed.has(check.dataset.quest)) {
-    completed.delete(check.dataset.quest);
-    profile.xpTotal = Math.max(320, profile.xpTotal - amount);
-  }
-  profile.completed = [...completed];
-  profile.questDate = todayJakarta();
-  render();
-  await saveProfile();
-  say(lang === 'en' ? (check.checked ? `Quest complete! +${amount} XP` : 'Quest unchecked.') : (check.checked ? `Misi selesai! +${amount} XP` : 'Misi dibuka kembali.'));
-}));
 
 function tick() {
   document.querySelector('#clock').textContent = new Intl.DateTimeFormat('id-ID', {

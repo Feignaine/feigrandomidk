@@ -125,3 +125,87 @@ function groupLabel(groupId, lang) {
   if (!found) return groupId.toUpperCase();
   return lang === 'en' ? found.en : found.idLabel;
 }
+
+const RANK_TIERS = [
+  {
+    rank: 'E',
+    minLevel: 1,
+    titleEn: 'AWAKENED HUNTER',
+    titleId: 'HUNTER BANGKIT',
+    xpBonus: 0,
+    auraClass: 'rank-e',
+    rewardEn: 'Base Hunter Card & Daily Quests',
+    rewardId: 'Kartu Hunter Dasar & Misi Harian'
+  },
+  {
+    rank: 'D',
+    minLevel: 5,
+    titleEn: 'SHADOW SCOUT',
+    titleId: 'PENGINTAI BAYANGAN',
+    xpBonus: 0.10,
+    auraClass: 'rank-d',
+    rewardEn: 'Title: Shadow Scout · +10% Workout XP · 2 New Quests',
+    rewardId: 'Gelar: Shadow Scout · +10% XP Latihan · 2 Misi Baru'
+  },
+  {
+    rank: 'C',
+    minLevel: 10,
+    titleEn: 'STRIKER',
+    titleId: 'PENYERANG',
+    xpBonus: 0.20,
+    auraClass: 'rank-c',
+    rewardEn: 'Cyan Aura Card · +20% Workout XP · 2 New Quests',
+    rewardId: 'Aura Cyan di Kartu · +20% XP Latihan · 2 Misi Baru'
+  },
+  {
+    rank: 'B',
+    minLevel: 15,
+    titleEn: 'VANGUARD KNIGHT',
+    titleId: 'KSATRIA GARDA',
+    xpBonus: 0.30,
+    auraClass: 'rank-b',
+    rewardEn: 'Monarch Violet Frame · +30% Workout XP · 2 New Quests',
+    rewardId: 'Frame Violet Monarch · +30% XP Latihan · 2 Misi Baru'
+  },
+  {
+    rank: 'A',
+    minLevel: 22,
+    titleEn: 'NATIONAL ELITE',
+    titleId: 'ELIT NASIONAL',
+    xpBonus: 0.40,
+    auraClass: 'rank-a',
+    rewardEn: 'Gold-Cyan Elite Frame · +40% Workout XP · 2 New Quests',
+    rewardId: 'Frame Elit Emas-Cyan · +40% XP Latihan · 2 Misi Baru'
+  },
+  {
+    rank: 'S',
+    minLevel: 30,
+    titleEn: 'SHADOW MONARCH',
+    titleId: 'SHADOW MONARCH',
+    xpBonus: 0.50,
+    auraClass: 'rank-s',
+    rewardEn: 'Monarch Aura · +50% Workout XP · S-Rank Trial Quest',
+    rewardId: 'Aura Monarch · +50% XP Latihan · Misi Trial S-Rank'
+  }
+];
+
+const RANK_QUESTS = [
+  // E-Rank (keep exact keys of legacy quests for compatibility)
+  { id: 'Wake up before 7 AM', rank: 'E', minLevel: 1, xp: 50, en: 'Wake up before 7 AM', idLabel: 'Bangun sebelum jam 7', subEn: 'Discipline // stat: FOC', subId: 'Disiplin // stat: FOC' },
+  { id: 'Move your body for 20 minutes', rank: 'E', minLevel: 1, xp: 75, en: 'Complete a workout session', idLabel: 'Selesaikan 1 sesi latihan', subEn: 'Physical training // stat: STR', subId: 'Latihan fisik // stat: STR' },
+  { id: 'Read or study for 15 minutes', rank: 'E', minLevel: 1, xp: 50, en: 'Read or study for 15 minutes', idLabel: 'Baca atau belajar 15 menit', subEn: 'Sharpen focus // stat: INT', subId: 'Asah fokus // stat: INT' },
+  // D-Rank
+  { id: 'd_sets_12', rank: 'D', minLevel: 5, xp: 90, en: 'Log 12+ sets in a session', idLabel: 'Catat 12+ set dalam 1 sesi', subEn: 'Volume control // stat: STR', subId: 'Kontrol volume // stat: STR' },
+  { id: 'd_hydrate', rank: 'D', minLevel: 5, xp: 60, en: 'Drink 2.5L water today', idLabel: 'Minum 2.5L air hari ini', subEn: 'Recovery // stat: END', subId: 'Pemulihan // stat: END' },
+  // C-Rank
+  { id: 'c_vol_3000', rank: 'C', minLevel: 10, xp: 120, en: 'Lift 3,000+ kg in a workout', idLabel: 'Angkat total 3.000+ kg dalam 1 sesi', subEn: 'Power surge // stat: STR', subId: 'Lonjakan tenaga // stat: STR' },
+  { id: 'c_cardio_20', rank: 'C', minLevel: 10, xp: 95, en: '20 min cardio or 8,000 steps', idLabel: 'Kardio 20 menit atau 8.000 langkah', subEn: 'Stamina // stat: AGI', subId: 'Stamina // stat: AGI' },
+  // B-Rank
+  { id: 'b_pr', rank: 'B', minLevel: 15, xp: 150, en: 'Break 1 Personal Record (PR)', idLabel: 'Pecahkan 1 Personal Record (PR)', subEn: 'Limit break // stat: STR', subId: 'Tembus batas // stat: STR' },
+  { id: 'b_streak_3', rank: 'B', minLevel: 15, xp: 120, en: 'Keep a 3-day training streak', idLabel: 'Pertahankan streak latihan 3 hari', subEn: 'Consistency // stat: FOC', subId: 'Konsistensi // stat: FOC' },
+  // A-Rank
+  { id: 'a_heavy_50', rank: 'A', minLevel: 22, xp: 180, en: 'Clear a 50+ min heavy dungeon', idLabel: 'Selesaikan sesi berat 50+ menit', subEn: 'Elite endurance // stat: END', subId: 'Daya tahan elit // stat: END' },
+  { id: 'a_week_4', rank: 'A', minLevel: 22, xp: 160, en: 'Complete 4+ sessions this week', idLabel: 'Selesaikan 4+ sesi minggu ini', subEn: 'National tier // stat: STR', subId: 'Level nasional // stat: STR' },
+  // S-Rank
+  { id: 's_trial_6000', rank: 'S', minLevel: 30, xp: 250, en: 'Shadow Trial: 6,000+ kg volume', idLabel: 'Shadow Trial: volume 6.000+ kg', subEn: 'Monarch quest // all stats', subId: 'Misi Monarch // semua stat' }
+];
