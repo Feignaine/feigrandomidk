@@ -144,9 +144,15 @@
 
     <!-- HISTORY VIEW -->
     <section class="view" id="view-history">
-      <div class="section-head" style="margin-top:4px">
-        <h2 data-en="Workout History" data-id="Riwayat Latihan">Workout History</h2>
-        <span id="historyTotalLabel">0 SESSIONS</span>
+      <div class="section-head" style="margin-top:4px;flex-wrap:wrap">
+        <div>
+          <h2 data-en="Workout History" data-id="Riwayat Latihan">Workout History</h2>
+          <span id="historyTotalLabel">0 SESSIONS</span>
+        </div>
+        <div>
+          <input type="file" id="hevyFileInput" accept=".csv,text/csv" hidden />
+          <button class="btn sm violet" id="importHevyBtn" type="button" data-en="⇧ Import Hevy CSV" data-id="⇧ Import CSV Hevy">⇧ Import Hevy CSV</button>
+        </div>
       </div>
       <div class="history-list" id="historyList"></div>
     </section>

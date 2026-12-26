@@ -1303,6 +1303,230 @@ function openDetailModal(session) {
 }
 
 // ==========================================
+// HEVY CSV IMPORT
+// ==========================================
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+      row.push(field);
+      if (row.some(cell => cell.trim() !== '')) rows.push(row);
+      row = [];
+      field = '';
+      if (ch === '\r') i++;
+    } else if (ch === '\r') {
+      row.push(field);
+      if (row.some(cell => cell.trim() !== '')) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length || row.length) {
+    row.push(field);
+    if (row.some(cell => cell.trim() !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function mapHevySetType(raw) {
+  const v = (raw || '').trim().toLowerCase();
+  if (v.startsWith('warm')) return 'W';
+  if (v.startsWith('drop')) return 'D';
+  if (v.startsWith('fail')) return 'F';
+  return 'N';
+}
+
+function mapHevyExerciseId(title) {
+  const clean = (title || '').trim();
+  const low = clean.toLowerCase();
+  const exact = EXERCISES.find(e => e.name.toLowerCase() === low || e.idName.toLowerCase() === low);
+  if (exact) return exact.id;
+  const fuzzy = EXERCISES.find(e => {
+    const base = e.name.toLowerCase().replace(/\s*\(.*?\)\s*/g, '').trim();
+    return base.length >= 5 && (low.includes(base) || base.includes(low.replace(/\s*\(.*?\)\s*/g, '').trim()));
+  });
+  return fuzzy ? fuzzy.id : clean;
+}
+
+function parseHevyDate(str) {
+  if (!str) return null;
+  const d = new Date(str);
+  if (!Number.isNaN(d.getTime())) return d;
+  const normalized = str.replace(',', '').trim();
+  const d2 = new Date(normalized);
+  if (!Number.isNaN(d2.getTime())) return d2;
+  return null;
+}
+
+async function importHevyCSV(file) {
+  if (!user || !profile) {
+    say(lang === 'en' ? 'Sign in first to import workouts.' : 'Masuk akun dulu untuk import latihan.');
+    accountMode('login');
+    accountOverlay.classList.add('open');
+    return;
+  }
+
+  const btn = document.querySelector('#importHevyBtn');
+  btn.disabled = true;
+  try {
+    const text = await file.text();
+    const rows = parseCSV(text);
+    if (rows.length < 2) {
+      say(lang === 'en' ? 'CSV file is empty.' : 'File CSV kosong.');
+      return;
+    }
+
+    const headers = rows[0].map(h => h.trim().toLowerCase());
+    const idx = name => headers.indexOf(name);
+    const iTitle = idx('title');
+    const iStart = idx('start_time');
+    const iEnd = idx('end_time');
+    const iEx = idx('exercise_title');
+    const iType = idx('set_type');
+    const iKg = idx('weight_kg');
+    const iLbs = idx('weight_lbs');
+    const iReps = idx('reps');
+
+    if (iStart < 0 || iEx < 0) {
+      say(lang === 'en' ? 'Not a valid Hevy workouts CSV.' : 'Format CSV bukan export latihan Hevy.');
+      return;
+    }
+
+    // Group by workout session
+    const groups = new Map();
+    for (let r = 1; r < rows.length; r++) {
+      const cols = rows[r];
+      const title = (iTitle >= 0 ? cols[iTitle] : '')?.trim() || 'Hevy Workout';
+      const startRaw = (cols[iStart] || '').trim();
+      const endRaw = (iEnd >= 0 ? cols[iEnd] : '')?.trim() || '';
+      const exTitle = (cols[iEx] || '').trim();
+      if (!startRaw || !exTitle) continue;
+
+      const key = `${title}__${startRaw}`;
+      if (!groups.has(key)) {
+        const startDate = parseHevyDate(startRaw) || new Date();
+        const endDate = parseHevyDate(endRaw);
+        let durationMin = 45;
+        if (endDate && endDate.getTime() > startDate.getTime()) {
+          durationMin = Math.max(1, Math.min(600, Math.round((endDate.getTime() - startDate.getTime()) / 60000)));
+        }
+        groups.set(key, { title, startDate, durationMin, exMap: new Map() });
+      }
+
+      const g = groups.get(key);
+      const exId = mapHevyExerciseId(exTitle);
+      if (!g.exMap.has(exId)) g.exMap.set(exId, []);
+
+      let kg = iKg >= 0 && cols[iKg] !== '' ? Number(cols[iKg]) : 0;
+      if (!kg && iLbs >= 0 && cols[iLbs] !== '') kg = Math.round(Number(cols[iLbs]) * 0.453592 * 2) / 2;
+      if (Number.isNaN(kg)) kg = 0;
+
+      let reps = iReps >= 0 && cols[iReps] !== '' ? Number(cols[iReps]) : 0;
+      if (Number.isNaN(reps)) reps = 0;
+
+      const stType = mapHevySetType(iType >= 0 ? cols[iType] : 'normal');
+      g.exMap.get(exId).push([stType, kg, reps]);
+    }
+
+    // Build deduplication set from existing workouts
+    const existingKeys = new Set();
+    getAllParsedSessions().forEach(s => {
+      const minute = Math.floor(new Date(s.row.performed_at).getTime() / 60000);
+      existingKeys.add(`${s.title.trim().toLowerCase()}__${minute}`);
+    });
+
+    const toInsert = [];
+    let skipped = 0;
+    groups.forEach(g => {
+      const minute = Math.floor(g.startDate.getTime() / 60000);
+      const dedupeKey = `${g.title.trim().toLowerCase()}__${minute}`;
+      if (existingKeys.has(dedupeKey)) {
+        skipped++;
+        return;
+      }
+      let totalVol = 0;
+      let totalSets = 0;
+      const exArr = [];
+      g.exMap.forEach((sets, id) => {
+        sets.forEach(st => {
+          totalVol += (Number(st[1]) || 0) * (Number(st[2]) || 0);
+          totalSets++;
+        });
+        exArr.push({ id, s: sets });
+      });
+      toInsert.push({
+        user_id: user.id,
+        activity_type: 'gym',
+        duration_minutes: g.durationMin,
+        performed_at: g.startDate.toISOString(),
+        notes: JSON.stringify({
+          v: 1,
+          t: g.title,
+          vol: Math.round(totalVol),
+          sc: totalSets,
+          prs: [],
+          ex: exArr
+        })
+      });
+    });
+
+    if (!toInsert.length) {
+      say(lang === 'en' ? `No new workouts (${skipped} already imported).` : `Tidak ada sesi baru (${skipped} sudah ada).`);
+      return;
+    }
+
+    // Insert in batches of 25
+    const inserted = [];
+    for (let i = 0; i < toInsert.length; i += 25) {
+      const chunk = toInsert.slice(i, i + 25);
+      const { data, error } = await supabaseClient.from('workout_logs')
+        .insert(chunk)
+        .select('id,activity_type,duration_minutes,notes,performed_at');
+      if (error) throw error;
+      if (data) inserted.push(...data);
+    }
+
+    await loadWorkouts();
+    render();
+    say(lang === 'en'
+      ? `Imported ${inserted.length} Hevy sessions (${skipped} skipped).`
+      : `Berhasil import ${inserted.length} sesi Hevy (${skipped} dilewati).`);
+  } catch (err) {
+    say(lang === 'en' ? `Import failed: ${err.message}` : `Import gagal: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    document.querySelector('#hevyFileInput').value = '';
+  }
+}
+
+document.querySelector('#importHevyBtn').onclick = () => document.querySelector('#hevyFileInput').click();
+document.querySelector('#hevyFileInput').onchange = event => {
+  const file = event.target.files?.[0];
+  if (file) void importHevyCSV(file);
+};
+
+// ==========================================
 // SUPABASE AUTH & PROFILE SYNC
 // ==========================================
 function accountMessage(en, id = en) {
