@@ -210,6 +210,24 @@
         <button class="btn sm" id="refreshGuildBtn" type="button" data-en="↻ Refresh" data-id="↻ Muat Ulang">↻ Refresh</button>
       </div>
 
+      <!-- WEEKLY GUILD BOSS RAID -->
+      <div class="boss-card" id="bossCard">
+        <div class="boss-top">
+          <div>
+            <div class="eyebrow" style="color:var(--red)" data-en="// WEEKLY RAID BOSS" data-id="// BOSS RAID MINGGUAN">// WEEKLY RAID BOSS</div>
+            <h3 id="bossName">Igris, Blood-Red Commander</h3>
+            <small id="bossSub" style="font:10px 'DM Mono',monospace;color:var(--muted)">7-day party volume goal</small>
+          </div>
+          <span class="boss-hp-pct" id="bossHpPct">100% HP</span>
+        </div>
+        <div class="boss-bar"><i id="bossHpFill" style="width:100%"></i></div>
+        <div class="boss-meta">
+          <span id="bossDmgText">0 / 20,000 DMG (kg)</span>
+          <span id="bossStatusText">ACTIVE</span>
+        </div>
+        <div class="chip-row" id="bossContributors" style="margin-top:8px"></div>
+      </div>
+
       <div class="stats-row guild-stats">
         <div class="stat-box">
           <label data-en="MY POSITION" data-id="POSISI SAYA">MY POSITION</label>
@@ -283,6 +301,7 @@
         <div class="eyebrow" style="font-size:9px" data-en="// LIVE SESSION" data-id="// SESI AKTIF">// LIVE SESSION</div>
         <input class="logger-title-input" id="loggerTitle" maxlength="48" placeholder="Workout title" />
       </div>
+      <button class="btn sm" id="openPlateCalcBtn" type="button" title="Plate Calculator">⚖</button>
       <button class="btn sm primary" id="finishWorkoutBtn" type="button" data-en="FINISH" data-id="SELESAI">FINISH</button>
     </header>
 
@@ -361,6 +380,10 @@
       </div>
       <div id="detailMeta" style="font:10px 'DM Mono',monospace;color:var(--muted);margin-bottom:10px"></div>
       <div id="detailBody"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn violet full" id="detailShareBtn" type="button" data-en="⇪ Share Card" data-id="⇪ Bagikan Kartu">⇪ Share Card</button>
+        <button class="btn danger" id="detailDeleteBtn" type="button" data-en="Delete" data-id="Hapus">Delete</button>
+      </div>
     </section>
   </div>
 
@@ -376,7 +399,50 @@
         <div class="clear-stat xp"><small data-en="XP EARNED" data-id="XP DIDAPAT">XP EARNED</small><b id="clearXP">+0 XP</b></div>
       </div>
       <div id="clearPRs" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div>
-      <button class="btn primary full" id="closeClearBtn" type="button" data-en="AWESOME" data-id="MANTAP">AWESOME</button>
+      <div style="display:grid;gap:8px">
+        <button class="btn violet full" id="clearShareBtn" type="button" data-en="⇪ Share Card (WA / IG Story)" data-id="⇪ Bagikan Kartu (WA / IG Story)">⇪ Share Card (WA / IG Story)</button>
+        <button class="btn primary full" id="closeClearBtn" type="button" data-en="AWESOME" data-id="MANTAP">AWESOME</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- PLATE CALCULATOR MODAL -->
+  <div class="overlay" id="plateOverlay">
+    <section class="modal" style="max-width:400px">
+      <div class="modal-head">
+        <h3 data-en="Plate Calculator" data-id="Kalkulator Piringan">Plate Calculator</h3>
+        <button class="btn sm" id="closePlateBtn" type="button">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <label style="display:grid;gap:4px;font:10px 'DM Mono',monospace;color:var(--muted)">
+          <span data-en="TARGET (KG)" data-id="TARGET (KG)">TARGET (KG)</span>
+          <input class="text-input" id="plateTargetInput" type="number" min="20" max="400" step="2.5" value="80" />
+        </label>
+        <label style="display:grid;gap:4px;font:10px 'DM Mono',monospace;color:var(--muted)">
+          <span data-en="BAR (KG)" data-id="BAR (KG)">BAR (KG)</span>
+          <select class="select-input" id="plateBarSelect">
+            <option value="20" selected>20 kg</option>
+            <option value="15">15 kg</option>
+            <option value="10">10 kg</option>
+          </select>
+        </label>
+      </div>
+      <div class="plate-visual" id="plateVisual"></div>
+      <p id="plateSummary" style="text-align:center;font:11px 'DM Mono',monospace;color:var(--cyan);margin:10px 0 0"></p>
+    </section>
+  </div>
+
+  <!-- PUBLIC HUNTER PROFILE MODAL -->
+  <div class="overlay" id="hunterModalOverlay">
+    <section class="modal" style="max-width:390px">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow" data-en="// HUNTER DOSSIER" data-id="// PROFIL HUNTER">// HUNTER DOSSIER</div>
+          <h3 id="hpName">Hunter</h3>
+        </div>
+        <button class="btn sm" id="closeHunterModalBtn" type="button">✕</button>
+      </div>
+      <div id="hpCardBody"></div>
     </section>
   </div>
 

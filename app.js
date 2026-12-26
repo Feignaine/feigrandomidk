@@ -30,8 +30,18 @@ let routineDraft = [];
 // Guild / Community state
 let guildLeaderboard = [];
 let guildFeed = [];
+let guildBoss = { total_damage: 0, total_sessions: 0, contributors: [] };
 let guildSort = 'xp'; // 'xp' | '7d'
 let guildLoaded = false;
+let currentDetailSession = null;
+let lastClearSummary = null;
+
+const WEEKLY_BOSSES = [
+  { name: 'Igris, Blood-Red Commander', hp: 20000 },
+  { name: 'Iron Shadow Golem', hp: 25000 },
+  { name: 'Baruka, Ice Elf Lord', hp: 30000 },
+  { name: 'Kaisel, Sky Wyvern', hp: 35000 }
+];
 
 function todayJakarta() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
@@ -1153,6 +1163,16 @@ async function finishWorkout() {
       chip.textContent = `★ NEW PR: ${name}`;
       prWrap.append(chip);
     });
+    lastClearSummary = {
+      hunterName: profile.name,
+      rank: newInfo.rank,
+      title,
+      durationMin,
+      volume: Math.round(totalVol),
+      sets: totalSets,
+      xpEarned: totalXpGained,
+      prs
+    };
     document.querySelector('#clearOverlay').classList.add('open');
   } catch (err) {
     say(lang === 'en' ? `Save failed: ${err.message}` : `Gagal simpan: ${err.message}`);
@@ -1275,6 +1295,7 @@ function renderRoutineDraft() {
 }
 
 function openDetailModal(session) {
+  currentDetailSession = session;
   document.querySelector('#detailTitle').textContent = session.title;
   document.querySelector('#detailMeta').textContent =
     `${new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'full', timeStyle: 'short' }).format(new Date(session.row.performed_at))} · ${session.row.duration_minutes} min` +
@@ -1560,14 +1581,16 @@ async function loadGuild() {
   }
 
   try {
-    const [lbRes, feedRes] = await Promise.all([
+    const [lbRes, feedRes, bossRes] = await Promise.all([
       supabaseClient.rpc('get_leaderboard'),
-      supabaseClient.rpc('get_community_feed')
+      supabaseClient.rpc('get_community_feed'),
+      supabaseClient.rpc('get_guild_boss')
     ]);
     if (lbRes.error) throw lbRes.error;
     if (feedRes.error) throw feedRes.error;
     guildLeaderboard = lbRes.data || [];
     guildFeed = feedRes.data || [];
+    if (!bossRes.error && bossRes.data) guildBoss = bossRes.data;
     guildLoaded = true;
     notice.hidden = true;
   } catch (err) {
@@ -1601,7 +1624,36 @@ async function loadGuild() {
   renderGuild();
 }
 
+function renderBoss() {
+  const weekIdx = Math.floor(Date.now() / (7 * 86400000)) % WEEKLY_BOSSES.length;
+  const boss = WEEKLY_BOSSES[weekIdx];
+  const dmg = Number(guildBoss?.total_damage) || 0;
+  const remaining = Math.max(0, boss.hp - dmg);
+  const pct = Math.max(0, Math.min(100, Math.round((remaining / boss.hp) * 100)));
+  const cleared = remaining === 0;
+
+  document.querySelector('#bossCard').classList.toggle('cleared', cleared);
+  document.querySelector('#bossName').textContent = boss.name;
+  document.querySelector('#bossHpPct').textContent = cleared ? 'DEFEATED ✓' : `${pct}% HP`;
+  document.querySelector('#bossHpFill').style.width = `${cleared ? 100 : pct}%`;
+  document.querySelector('#bossDmgText').textContent = `${formatKg(dmg)} / ${formatKg(boss.hp)} DMG (kg)`;
+  document.querySelector('#bossStatusText').textContent = cleared
+    ? (lang === 'en' ? 'RAID CLEARED' : 'RAID SELESAI')
+    : `${Number(guildBoss?.total_sessions) || 0} ${lang === 'en' ? 'guild sessions (7d)' : 'sesi guild (7h)'}`;
+
+  const contrib = document.querySelector('#bossContributors');
+  contrib.replaceChildren();
+  const list = Array.isArray(guildBoss?.contributors) ? guildBoss.contributors : [];
+  list.forEach(c => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = `⚔ ${c.hunter_name}: ${formatKg(c.damage)}`;
+    contrib.append(chip);
+  });
+}
+
 function renderGuild() {
+  renderBoss();
   const lbWrap = document.querySelector('#leaderboardList');
   const feedWrap = document.querySelector('#communityFeedList');
   if (!lbWrap || !feedWrap) return;
@@ -1655,6 +1707,7 @@ function renderGuild() {
       }
 
       row.append(pos, mid, score);
+      row.onclick = () => void openHunterProfile(h.hunter_name);
       lbWrap.append(row);
     });
   }
@@ -1703,10 +1756,255 @@ function renderGuild() {
       });
 
       card.append(head, title, metrics);
+
+      if (item.workout_id) {
+        const reactRow = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `react-btn${item.reacted_by_me ? ' active' : ''}`;
+        const count = Number(item.reaction_count) || 0;
+        btn.textContent = `⚡ ${lang === 'en' ? 'Respect' : 'Respect'}${count ? ` · ${count}` : ''}`;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            const { data, error } = await supabaseClient.rpc('toggle_reaction', { p_workout_id: item.workout_id });
+            if (error) throw error;
+            item.reacted_by_me = !!data.reacted;
+            item.reaction_count = Number(data.count) || 0;
+            btn.classList.toggle('active', item.reacted_by_me);
+            btn.textContent = `⚡ Respect${item.reaction_count ? ` · ${item.reaction_count}` : ''}`;
+          } catch (err) {
+            say(err.message);
+          } finally {
+            btn.disabled = false;
+          }
+        };
+        reactRow.append(btn);
+        card.append(reactRow);
+      }
+
       feedWrap.append(card);
     });
   }
 }
+
+async function openHunterProfile(hunterName) {
+  const overlay = document.querySelector('#hunterModalOverlay');
+  const body = document.querySelector('#hpCardBody');
+  document.querySelector('#hpName').textContent = hunterName;
+  body.innerHTML = `<p style="color:var(--muted);font-size:12px">${lang === 'en' ? 'Loading hunter dossier...' : 'Memuat profil hunter...'}</p>`;
+  overlay.classList.add('open');
+
+  try {
+    const { data, error } = await supabaseClient.rpc('get_hunter_public_profile', { p_hunter_name: hunterName });
+    if (error) throw error;
+    if (!data) throw new Error('Hunter not found');
+    const info = rankInfo(Number(data.xp_total) || 320);
+    body.innerHTML = `
+      <div class="clear-stats" style="margin-top:8px">
+        <div class="clear-stat"><small>RANK</small><b>${info.rank}-RANK</b></div>
+        <div class="clear-stat"><small>LEVEL</small><b>LV ${info.level}</b></div>
+        <div class="clear-stat"><small>XP</small><b>${formatKg(data.xp_total)}</b></div>
+        <div class="clear-stat"><small>${lang === 'en' ? 'SESSIONS' : 'SESI'}</small><b>${data.total_sessions}</b></div>
+        <div class="clear-stat"><small>${lang === 'en' ? 'TOTAL VOL' : 'TOTAL VOL'}</small><b>${formatKg(data.total_volume)} kg</b></div>
+        <div class="clear-stat xp"><small>PRs</small><b>${data.total_prs}</b></div>
+      </div>
+      <p style="font:10px 'DM Mono',monospace;color:var(--muted);text-align:center;margin:0">${info.title} · ${data.sessions_7d} ${lang === 'en' ? 'sessions in last 7 days' : 'sesi 7 hari terakhir'}</p>
+    `;
+  } catch (err) {
+    body.innerHTML = `<p style="color:var(--orange);font-size:12px">${err.message}</p>`;
+  }
+}
+
+// ==========================================
+// PLATE CALCULATOR
+// ==========================================
+function renderPlateCalculator() {
+  const target = Number(document.querySelector('#plateTargetInput').value) || 0;
+  const bar = Number(document.querySelector('#plateBarSelect').value) || 20;
+  const visual = document.querySelector('#plateVisual');
+  const summary = document.querySelector('#plateSummary');
+  visual.replaceChildren();
+
+  if (target < bar) {
+    summary.textContent = lang === 'en' ? 'Target must be >= bar weight.' : 'Target harus >= berat bar.';
+    return;
+  }
+
+  let perSide = (target - bar) / 2;
+  const plates = [20, 15, 10, 5, 2.5, 1.25];
+  const chosen = [];
+  plates.forEach(p => {
+    while (perSide >= p - 0.001) {
+      chosen.push(p);
+      perSide -= p;
+    }
+  });
+
+  const sleeve = document.createElement('div');
+  sleeve.className = 'bar-sleeve';
+  visual.append(sleeve);
+
+  if (!chosen.length) {
+    summary.textContent = lang === 'en' ? `Empty bar (${bar} kg)` : `Bar kosong (${bar} kg)`;
+    return;
+  }
+
+  chosen.forEach(p => {
+    const el = document.createElement('div');
+    el.className = `plate-chip plate-${String(p).replace('.', '-')}`;
+    el.textContent = p;
+    visual.append(el);
+  });
+
+  const counts = {};
+  chosen.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+  const parts = Object.entries(counts).map(([p, c]) => `${c}×${p}kg`).join(' + ');
+  summary.textContent = `${lang === 'en' ? 'Per side' : 'Per sisi'}: ${parts}` + (perSide > 0.1 ? ` (rem ${perSide.toFixed(1)}kg)` : '');
+}
+
+// ==========================================
+// SHARE CARD PNG GENERATOR (WA / IG STORY)
+// ==========================================
+async function shareWorkoutCard(summary) {
+  if (!summary) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, 1080, 1080);
+  bg.addColorStop(0, '#090f20');
+  bg.addColorStop(0.55, '#0f162c');
+  bg.addColorStop(1, '#1a1133');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // Subtle glow circles
+  const g1 = ctx.createRadialGradient(880, 180, 20, 880, 180, 420);
+  g1.addColorStop(0, 'rgba(109, 240, 255, 0.24)');
+  g1.addColorStop(1, 'rgba(109, 240, 255, 0)');
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // Frame border
+  ctx.strokeStyle = 'rgba(109, 240, 255, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, 984, 984);
+
+  ctx.fillStyle = '#6df0ff';
+  ctx.font = 'bold 28px monospace';
+  ctx.fillText('FEIG // HUNTER SYSTEM', 96, 130);
+
+  ctx.fillStyle = '#a78bfa';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('// DUNGEON CLEARED', 96, 220);
+
+  ctx.fillStyle = '#eef4ff';
+  ctx.font = 'bold 62px sans-serif';
+  ctx.fillText((summary.title || 'Workout').slice(0, 24), 96, 305);
+
+  ctx.fillStyle = '#b9c8e0';
+  ctx.font = 'bold 34px monospace';
+  ctx.fillText(`${summary.hunterName}  ·  ${summary.rank}-RANK`, 96, 370);
+
+  // Stat boxes
+  const stats = [
+    ['DURATION', `${summary.durationMin} min`],
+    ['VOLUME', `${formatKg(summary.volume)} kg`],
+    ['SETS', String(summary.sets || 0)],
+    ['XP EARNED', summary.xpEarned ? `+${summary.xpEarned} XP` : 'SYNCED']
+  ];
+  stats.forEach(([lbl, val], i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = 96 + col * 460;
+    const y = 450 + row * 190;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillRect(x, y, 428, 154);
+    ctx.strokeStyle = 'rgba(109, 240, 255, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, 428, 154);
+    ctx.fillStyle = '#8292ae';
+    ctx.font = '22px monospace';
+    ctx.fillText(lbl, x + 32, y + 52);
+    ctx.fillStyle = i === 3 ? '#a9ff7a' : '#6df0ff';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.fillText(val, x + 32, y + 118);
+  });
+
+  if (summary.prs && summary.prs.length) {
+    ctx.fillStyle = '#a9ff7a';
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText(`★ NEW PR: ${summary.prs.slice(0, 2).join(', ')}`.slice(0, 44), 96, 890);
+  }
+
+  ctx.fillStyle = '#63728c';
+  ctx.font = '24px monospace';
+  ctx.fillText('feig.my.id', 96, 975);
+
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], 'feig-workout.png', { type: 'image/png' });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: summary.title, text: `Cleared ${summary.title} on feig.my.id!` });
+      return;
+    } catch {}
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'feig-workout.png';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  say(lang === 'en' ? 'Share card downloaded!' : 'Kartu latihan diunduh!');
+}
+
+document.querySelector('#openPlateCalcBtn').onclick = () => {
+  renderPlateCalculator();
+  document.querySelector('#plateOverlay').classList.add('open');
+};
+document.querySelector('#closePlateBtn').onclick = () => document.querySelector('#plateOverlay').classList.remove('open');
+document.querySelector('#plateTargetInput').oninput = renderPlateCalculator;
+document.querySelector('#plateBarSelect').onchange = renderPlateCalculator;
+document.querySelector('#closeHunterModalBtn').onclick = () => document.querySelector('#hunterModalOverlay').classList.remove('open');
+document.querySelector('#clearShareBtn').onclick = () => void shareWorkoutCard(lastClearSummary);
+document.querySelector('#detailShareBtn').onclick = () => {
+  if (!currentDetailSession) return;
+  const info = rankInfo(Number(profile?.xpTotal) || 320);
+  void shareWorkoutCard({
+    hunterName: profile?.name || 'Hunter',
+    rank: info.rank,
+    title: currentDetailSession.title,
+    durationMin: currentDetailSession.row.duration_minutes,
+    volume: currentDetailSession.volume,
+    sets: currentDetailSession.setsCount,
+    xpEarned: 0,
+    prs: currentDetailSession.prs
+  });
+};
+document.querySelector('#detailDeleteBtn').onclick = async () => {
+  if (!currentDetailSession || !user) return;
+  if (!confirm(lang === 'en' ? 'Delete this workout permanently?' : 'Hapus sesi latihan ini secara permanen?')) return;
+  const id = currentDetailSession.row.id;
+  try {
+    const { error } = await supabaseClient.from('workout_logs').delete().eq('id', id);
+    if (error) throw error;
+    workouts = workouts.filter(w => w.id !== id);
+    document.querySelector('#detailOverlay').classList.remove('open');
+    render();
+    say(lang === 'en' ? 'Workout deleted.' : 'Sesi latihan dihapus.');
+  } catch (err) {
+    say(lang === 'en' ? `Delete failed: ${err.message}` : `Gagal hapus: ${err.message}`);
+  }
+};
+['plateOverlay', 'hunterModalOverlay'].forEach(id => {
+  const el = document.querySelector(`#${id}`);
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
 
 document.querySelector('#refreshGuildBtn').onclick = () => {
   void loadGuild();

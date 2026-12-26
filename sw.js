@@ -1,4 +1,4 @@
-const CACHE_NAME = 'feig-hunter-shell-v7';
+const CACHE_NAME = 'feig-hunter-shell-v8';
 const APP_SHELL = [
   '/',
   '/index.html',
