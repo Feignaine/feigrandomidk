@@ -73,6 +73,17 @@ button { cursor: pointer; }
   font-size: 13px;
 }
 
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid #6df0ff55;
+  box-shadow: 0 0 16px #6df0ff2e;
+  object-fit: cover;
+  display: block;
+  flex: none;
+}
+
 .brand-icon {
   width: 30px;
   height: 30px;

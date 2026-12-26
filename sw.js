@@ -1,4 +1,4 @@
-const CACHE_NAME = 'feig-hunter-shell-v10';
+const CACHE_NAME = 'feig-hunter-shell-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -6,7 +6,8 @@ const APP_SHELL = [
   '/exercises.js',
   '/app.js',
   '/manifest.webmanifest',
-  '/icon.svg',
+  '/logo.png',
+  '/favicon.png',
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png'
