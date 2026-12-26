@@ -6,75 +6,106 @@ const checks = [...document.querySelectorAll('.check')];
 const toast = document.querySelector('#toast');
 const accountOverlay = document.querySelector('#accountOverlay');
 const localProfileKey = 'feigProfilesV1';
+const SET_TYPES = ['N', 'W', 'D', 'F'];
+
 let user = null;
 let profile = null;
 let workouts = [];
+let routines = [];
 let lang = localStorage.getItem('feigLang') || 'en';
+let activeTab = 'status';
 
-const copy = [
-  ['.hero .eyebrow','// Welcome back, hunter','// Selamat datang kembali, hunter'],['.hero h1','Rise.<br>Become stronger.','Bangkit.<br>Jadi lebih kuat.'],['.hero p','The gate is open. Clear daily quests, earn XP, and find out <b>how far you can level up.</b>','Gerbang sudah terbuka. Selesaikan misi harian, kumpulkan XP, dan temukan <b>seberapa jauh kamu bisa naik level.</b>'],['#openDungeon','↗ &nbsp; ENTER DUNGEON','↗ &nbsp; MASUK DUNGEON'],['#scrollQuest','VIEW QUESTS ↓','LIHAT MISI ↓'],['.section-head h2','Hunter Status','Status Hunter'],['.stat:nth-child(1) small','Rookie hunter','Hunter pemula'],['.stat:nth-child(2) small','+2 this week','+2 minggu ini'],['.stat:nth-child(3) small','Movement speed','Kecepatan gerak'],['.stat:nth-child(4) small','Your highest stat','Stat tertinggimu'],['#quests h2','Daily Quests','Misi Harian'],['.quest:nth-child(1) b','Wake up before 7 AM','Bangun sebelum jam 7'],['.quest:nth-child(1) small','Discipline is your first skill.','Disiplin adalah skill pertama.'],['.quest:nth-child(2) b','Move your body for 20 minutes','Gerakkan badan 20 menit'],['.quest:nth-child(2) small','Physical training // stat: STR','Latihan fisik // stat: STR'],['.quest:nth-child(3) b','Read or study for 15 minutes','Baca atau belajar 15 menit'],['.quest:nth-child(3) small','Sharpen your focus // stat: INT','Asah fokus // stat: INT'],['.right-col section:first-child h2','Nearby Gates','Gerbang Terdekat'],['.dungeon:nth-child(1) b','Rift: Silent Forest','Rift: Hutan Senyap'],['.dungeon:nth-child(1) small','15 min · solo','Estimasi 15 menit · solo'],['.dungeon:nth-child(2) b','Rift: Mist Tower','Rift: Menara Kabut'],['.dungeon:nth-child(2) small','25 min · party 2+','Estimasi 25 menit · party 2+'],['.dungeon:nth-child(3) b','Rift: Glass Labyrinth','Rift: Labirin Kaca'],['.dungeon:nth-child(3) small','40 min · solo','Estimasi 40 menit · solo'],['.right-col section:last-child .feed','<strong>[SYSTEM]</strong> Hunter status loaded successfully.<time>JUST NOW · FEIG SYSTEM</time>','<strong>[SYSTEM]</strong> Status hunter berhasil dimuat.<time>BARU SAJA · FEIG SYSTEM</time>'],['.footer span:nth-child(2)','BUILT FOR YOUR NEXT LEVEL ✦','DIBUAT UNTUK LEVEL BERIKUTNYA ✦'],['#overlay h3','Ready to enter the dungeon?','Siap masuk dungeon?'],['#overlay p','The Silent Forest Rift awaits. Clear a quest to warm up, then go for it!','Rift Hutan Senyap menunggu. Selesaikan satu misi dulu untuk pemanasan, lalu gas!'],['#goQuest','CHECK DAILY QUESTS','CEK MISI HARIAN'],['#closeModal','MAYBE LATER','NANTI DULU']
-];
+// Live workout logger state
+let activeSession = null;
+let sessionTimerId = null;
+let restTimerId = null;
+let restRemaining = 0;
+let restTotal = 0;
+
+// Picker / routine draft state
+let pickerTarget = 'logger'; // 'logger' | 'routine'
+let pickerGroup = 'all';
+let editingRoutineId = null;
+let routineDraft = [];
 
 function todayJakarta() {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function dateKeyJakarta(input) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date(input)).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 function say(message) {
   toast.textContent = message;
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2600);
+  clearTimeout(say._t);
+  say._t = setTimeout(() => toast.classList.remove('show'), 2500);
 }
 
-function accountMessage(en, id = en) {
-  document.querySelector('#accountMessage').textContent = lang === 'en' ? en : id;
+function formatDuration(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function setLanguage(next) {
-  lang = next;
-  localStorage.setItem('feigLang', lang);
-  document.documentElement.lang = lang;
-  copy.forEach(([selector, en, id]) => {
-    const element = document.querySelector(selector);
-    if (element) element.innerHTML = lang === 'en' ? en : id;
-  });
-  document.querySelectorAll('[data-en]').forEach(element => { element.innerHTML = lang === 'en' ? element.dataset.en : element.dataset.id; });
-  document.querySelector('#languageToggle').textContent = lang === 'en' ? 'EN / ID' : 'ID / EN';
-  document.querySelector('#registerName').placeholder = lang === 'en' ? 'Hunter name' : 'Nama hunter';
-  document.querySelector('#registerEmail').placeholder = lang === 'en' ? 'Email address' : 'Alamat email';
-  document.querySelector('#registerPassword').placeholder = lang === 'en' ? 'Password (8+ characters)' : 'Kata sandi (min. 8 karakter)';
-  document.querySelector('#loginEmail').placeholder = lang === 'en' ? 'Email address' : 'Alamat email';
-  document.querySelector('#loginPassword').placeholder = lang === 'en' ? 'Password' : 'Kata sandi';
-  document.querySelectorAll('[data-en-placeholder]').forEach(element => {
-    element.placeholder = lang === 'en' ? element.dataset.enPlaceholder : element.dataset.idPlaceholder;
-  });
-  render();
+function formatKg(val) {
+  const n = Math.round(Number(val) || 0);
+  return n.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
 }
 
-function render() {
-  if (profile && profile.questDate !== todayJakarta()) {
-    profile.questDate = todayJakarta();
-    profile.completed = [];
-    void saveProfile();
+function epley1RM(kg, reps) {
+  const w = Number(kg) || 0;
+  const r = Number(reps) || 0;
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return w;
+  return w * (1 + r / 30);
+}
+
+function parseWorkoutPayload(row) {
+  if (!row.notes) return null;
+  const trimmed = row.notes.trim();
+  if (!trimmed.startsWith('{"v":1,')) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && parsed.v === 1 && Array.isArray(parsed.ex)) return parsed;
+    return null;
+  } catch {
+    return null;
   }
-  const completed = profile?.completed || [];
-  checks.forEach(check => { check.checked = completed.includes(check.dataset.quest); });
-  const done = checks.filter(check => check.checked).length;
-  const total = profile ? Number(profile.xpTotal) || 320 : 320;
-  const level = 4 + Math.floor(total / 500);
-  const rank = level >= 10 ? 'C' : level >= 5 ? 'D' : 'E';
-  const progress = total % 500;
-  document.querySelector('#questCount').textContent = lang === 'en' ? `${done} / 3 COMPLETE` : `${done} / 3 SELESAI`;
-  document.querySelector('#xpLabel').textContent = `${progress} / 500 XP`;
-  document.querySelector('.meter i').style.width = `${progress / 5}%`;
-  document.querySelector('#level').textContent = String(level).padStart(2, '0');
-  document.querySelector('.rank').innerHTML = `${rank}<span style="font-size:23px;color:#a58bff">—</span>`;
-  document.querySelector('#accountButton').textContent = profile ? `◉  ${profile.name}` : '◉  ACCOUNT';
-  const current = document.querySelector('#accountCurrent');
-  current.hidden = !profile;
-  current.textContent = profile ? (lang === 'en' ? `Signed in as ${profile.name}` : `Masuk sebagai ${profile.name}`) : '';
-  document.querySelector('#logoutButton').hidden = !profile;
-  renderWorkouts();
+}
+
+function getAllParsedSessions() {
+  return workouts.map(row => {
+    const payload = parseWorkoutPayload(row);
+    if (payload) {
+      return {
+        row,
+        title: payload.t || activityName(row.activity_type),
+        volume: Number(payload.vol) || 0,
+        setsCount: Number(payload.sc) || 0,
+        prs: Array.isArray(payload.prs) ? payload.prs : [],
+        exercises: payload.ex,
+        isRich: true
+      };
+    }
+    return {
+      row,
+      title: activityName(row.activity_type),
+      volume: 0,
+      setsCount: 0,
+      prs: [],
+      exercises: [],
+      isRich: false,
+      plainNote: row.notes || ''
+    };
+  });
 }
 
 function activityName(type) {
@@ -88,30 +119,988 @@ function activityName(type) {
   return labels[type]?.[lang === 'en' ? 0 : 1] || type;
 }
 
-function renderWorkouts() {
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const recentWeek = workouts.filter(item => new Date(item.performed_at).getTime() >= weekAgo);
-  document.querySelector('#trainingMinutes').textContent = recentWeek.reduce((sum, item) => sum + Number(item.duration_minutes), 0);
-  document.querySelector('#trainingSessions').textContent = recentWeek.length;
-  const list = document.querySelector('#workoutList');
-  list.replaceChildren();
-  document.querySelector('#workoutEmpty').hidden = workouts.length > 0;
-  workouts.slice(0, 5).forEach(item => {
-    const row = document.createElement('div');
-    row.className = 'workout-row';
-    const description = document.createElement('div');
-    const title = document.createElement('strong');
-    title.textContent = activityName(item.activity_type);
-    const details = document.createElement('small');
-    const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.performed_at));
-    details.textContent = item.notes ? `${date} · ${item.notes}` : date;
-    description.append(title, details);
-    const duration = document.createElement('span');
-    duration.className = 'workout-duration';
-    duration.textContent = `${item.duration_minutes} ${lang === 'en' ? 'MIN' : 'MENIT'}`;
-    row.append(description, duration);
-    list.append(row);
+function routinesStorageKey() {
+  return `feigRoutinesV2_${user ? user.id : 'guest'}`;
+}
+
+function loadRoutines() {
+  try {
+    const raw = localStorage.getItem(routinesStorageKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) {
+        routines = parsed;
+        return;
+      }
+    }
+  } catch {}
+  routines = JSON.parse(JSON.stringify(DEFAULT_ROUTINES));
+}
+
+function saveRoutines() {
+  try {
+    localStorage.setItem(routinesStorageKey(), JSON.stringify(routines));
+  } catch {}
+}
+
+function getLastSetsForExercise(exId) {
+  const sessions = getAllParsedSessions();
+  for (const s of sessions) {
+    if (!s.isRich) continue;
+    const found = s.exercises.find(e => e.id === exId);
+    if (found && Array.isArray(found.s) && found.s.length) {
+      return found.s;
+    }
+  }
+  return [];
+}
+
+function getBest1RMForExercise(exId, excludeLatest = false) {
+  const sessions = getAllParsedSessions();
+  let best = 0;
+  let bestWeight = 0;
+  sessions.forEach((s, idx) => {
+    if (excludeLatest && idx === 0) return;
+    if (!s.isRich) return;
+    const found = s.exercises.find(e => e.id === exId);
+    if (!found || !Array.isArray(found.s)) return;
+    found.s.forEach(set => {
+      const [kg, reps] = [Number(set[1]) || 0, Number(set[2]) || 0];
+      const est = epley1RM(kg, reps);
+      if (est > best) best = est;
+      if (kg > bestWeight) bestWeight = kg;
+    });
   });
+  return { best1RM: best, bestWeight };
+}
+
+function computeStreak() {
+  const days = new Set(workouts.map(w => dateKeyJakarta(w.performed_at)));
+  if (!days.size) return 0;
+  let streak = 0;
+  const now = new Date();
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(now.getTime() - i * 86400000);
+    const key = dateKeyJakarta(d);
+    if (days.has(key)) streak++;
+    else if (i > 0) break;
+  }
+  return streak;
+}
+
+function rankInfo(totalXp) {
+  const level = 4 + Math.floor(totalXp / 500);
+  let rank = 'E';
+  let title = lang === 'en' ? 'AWAKENED HUNTER' : 'HUNTER BANGKIT';
+  let next = 'D';
+  if (level >= 30) { rank = 'S'; title = 'SHADOW MONARCH'; next = 'MAX'; }
+  else if (level >= 22) { rank = 'A'; title = lang === 'en' ? 'NATIONAL ELITE' : 'ELIT NASIONAL'; next = 'S'; }
+  else if (level >= 15) { rank = 'B'; title = lang === 'en' ? 'VANGUARD KNIGHT' : 'KSATRIA GARDA'; next = 'A'; }
+  else if (level >= 10) { rank = 'C'; title = lang === 'en' ? 'STRIKER' : 'PENYERANG'; next = 'B'; }
+  else if (level >= 5) { rank = 'D'; title = lang === 'en' ? 'SHADOW SCOUT' : 'PENGINTAI BAYANGAN'; next = 'C'; }
+  return { level, rank, title, next };
+}
+
+function setLanguage(next) {
+  lang = next;
+  localStorage.setItem('feigLang', lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-en]').forEach(el => {
+    el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.id;
+  });
+  document.querySelector('#languageToggle').textContent = lang === 'en' ? 'EN / ID' : 'ID / EN';
+  document.querySelector('#registerName').placeholder = lang === 'en' ? 'Hunter name' : 'Nama hunter';
+  document.querySelector('#registerEmail').placeholder = lang === 'en' ? 'Email address' : 'Alamat email';
+  document.querySelector('#registerPassword').placeholder = lang === 'en' ? 'Password (8+ characters)' : 'Kata sandi (min. 8 karakter)';
+  document.querySelector('#loginEmail').placeholder = lang === 'en' ? 'Email address' : 'Alamat email';
+  document.querySelector('#loginPassword').placeholder = lang === 'en' ? 'Password' : 'Kata sandi';
+  document.querySelector('#pickerSearch').placeholder = lang === 'en' ? 'Search exercise...' : 'Cari gerakan...';
+  document.querySelector('#routineNameInput').placeholder = lang === 'en' ? 'Routine name (e.g. Push Day)' : 'Nama rutinitas (mis. Push Day)';
+  render();
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (tab === 'progress') renderProgress();
+  if (tab === 'history') renderHistory();
+  if (tab === 'workout') renderRoutines();
+}
+
+function render() {
+  if (profile && profile.questDate !== todayJakarta()) {
+    profile.questDate = todayJakarta();
+    profile.completed = [];
+    void saveProfile();
+  }
+  const completed = profile?.completed || [];
+  checks.forEach(check => { check.checked = completed.includes(check.dataset.quest); });
+  const done = checks.filter(check => check.checked).length;
+  const total = profile ? Number(profile.xpTotal) || 320 : 320;
+  const { level, rank, title, next } = rankInfo(total);
+  const progress = total % 500;
+
+  document.querySelector('#questCount').textContent = lang === 'en' ? `${done} / 3 COMPLETE` : `${done} / 3 SELESAI`;
+  document.querySelector('#xpLabel').textContent = `${progress} / 500 XP`;
+  document.querySelector('#xpNextLabel').textContent = next === 'MAX' ? 'MAX RANK' : `${lang === 'en' ? 'NEXT RANK' : 'RANK BERIKUT'}: ${next}`;
+  document.querySelector('#xpBar').style.width = `${progress / 5}%`;
+  document.querySelector('#levelLabel').textContent = `LEVEL ${String(level).padStart(2, '0')}`;
+  document.querySelector('#rankLetter').textContent = rank;
+  document.querySelector('#rankTitle').textContent = title;
+  document.querySelector('#hunterNamePill').textContent = profile ? profile.name.toUpperCase() : 'GUEST';
+  document.querySelector('#accountButton .profile-label').textContent = profile ? profile.name : 'ACCOUNT';
+  document.querySelector('#closeAccountBtn').hidden = !profile;
+
+  const current = document.querySelector('#accountCurrent');
+  current.hidden = !profile;
+  current.textContent = profile ? (lang === 'en' ? `Signed in as ${profile.name}` : `Masuk sebagai ${profile.name}`) : '';
+  document.querySelector('#logoutButton').hidden = !profile;
+
+  // Weekly stats
+  const weekAgo = Date.now() - 7 * 86400000;
+  const parsed = getAllParsedSessions();
+  const weekSessions = parsed.filter(s => new Date(s.row.performed_at).getTime() >= weekAgo);
+  const weekMin = weekSessions.reduce((sum, s) => sum + (Number(s.row.duration_minutes) || 0), 0);
+  const weekVol = weekSessions.reduce((sum, s) => sum + s.volume, 0);
+
+  document.querySelector('#statSessions').textContent = weekSessions.length;
+  document.querySelector('#statMinutes').textContent = weekMin;
+  document.querySelector('#statVolume').textContent = formatKg(weekVol);
+  document.querySelector('#statStreak').textContent = computeStreak();
+
+  renderAttributeBars(weekSessions);
+  renderRoutines();
+  renderHistory();
+  renderProgress();
+}
+
+function renderAttributeBars(weekSessions) {
+  const counts = { upper: 0, lower: 0, cardio: 0, discipline: profile?.completed?.length || 0 };
+  weekSessions.forEach(s => {
+    if (!s.isRich) {
+      if (s.row.activity_type === 'gym') counts.upper += 4;
+      else counts.cardio += 4;
+      return;
+    }
+    s.exercises.forEach(ex => {
+      const info = findExercise(ex.id);
+      const setCount = Array.isArray(ex.s) ? ex.s.length : 0;
+      if (info.group === 'legs') counts.lower += setCount;
+      else if (info.group === 'cardio') counts.cardio += Math.max(1, setCount);
+      else counts.upper += setCount;
+    });
+  });
+
+  const rows = [
+    { label: 'STR (Upper)', val: Math.min(100, counts.upper * 5), text: `${counts.upper} sets`, cls: '' },
+    { label: 'AGI (Legs)', val: Math.min(100, counts.lower * 7), text: `${counts.lower} sets`, cls: 'violet' },
+    { label: 'END (Cardio)', val: Math.min(100, counts.cardio * 12), text: `${counts.cardio} sess`, cls: 'lime' },
+    { label: 'FOC (Quests)', val: Math.min(100, Math.round((counts.discipline / 3) * 100)), text: `${counts.discipline}/3 today`, cls: 'orange' }
+  ];
+
+  const container = document.querySelector('#attrBars');
+  container.replaceChildren();
+  rows.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'attr-row';
+    const head = document.createElement('div');
+    head.className = 'attr-row-head';
+    const l = document.createElement('span');
+    l.textContent = r.label;
+    const b = document.createElement('b');
+    b.textContent = r.text;
+    head.append(l, b);
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    const fill = document.createElement('div');
+    fill.className = `bar-fill ${r.cls}`;
+    fill.style.width = `${Math.max(4, r.val)}%`;
+    track.append(fill);
+    row.append(head, track);
+    container.append(row);
+  });
+}
+
+function renderRoutines() {
+  const grid = document.querySelector('#routineGrid');
+  grid.replaceChildren();
+  routines.forEach(rt => {
+    const card = document.createElement('article');
+    card.className = 'routine-card';
+
+    const head = document.createElement('div');
+    head.className = 'routine-head';
+    const h3 = document.createElement('h3');
+    h3.textContent = rt.name;
+    const chip = document.createElement('span');
+    chip.className = 'rank-chip';
+    chip.textContent = rt.rank || 'D-RANK';
+    head.append(h3, chip);
+
+    const preview = document.createElement('div');
+    preview.className = 'routine-preview';
+    const names = (rt.exercises || []).map(e => {
+      const info = findExercise(e.id);
+      return `${lang === 'en' ? info.name : info.idName} (${(e.sets || []).length}×)`;
+    });
+    preview.textContent = names.length ? names.join(' · ') : (lang === 'en' ? 'No exercises yet' : 'Belum ada gerakan');
+
+    const actions = document.createElement('div');
+    actions.className = 'routine-actions';
+    const startBtn = document.createElement('button');
+    startBtn.className = 'btn primary sm';
+    startBtn.type = 'button';
+    startBtn.textContent = lang === 'en' ? 'Start Routine' : 'Mulai Rutinitas';
+    startBtn.onclick = () => startWorkoutFromRoutine(rt);
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn sm';
+    editBtn.type = 'button';
+    editBtn.textContent = '✎';
+    editBtn.title = 'Edit';
+    editBtn.onclick = () => openRoutineModal(rt);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn sm danger';
+    delBtn.type = 'button';
+    delBtn.textContent = '✕';
+    delBtn.title = 'Delete';
+    delBtn.onclick = () => {
+      routines = routines.filter(item => item.id !== rt.id);
+      saveRoutines();
+      renderRoutines();
+      say(lang === 'en' ? 'Routine deleted.' : 'Rutinitas dihapus.');
+    };
+
+    actions.append(startBtn, editBtn, delBtn);
+    card.append(head, preview, actions);
+    grid.append(card);
+  });
+}
+
+function renderHistory() {
+  const list = document.querySelector('#historyList');
+  list.replaceChildren();
+  const sessions = getAllParsedSessions();
+  document.querySelector('#historyTotalLabel').textContent = `${sessions.length} ${lang === 'en' ? 'SESSIONS' : 'SESI'}`;
+
+  if (!sessions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = lang === 'en' ? 'No workouts logged yet. Start your first dungeon!' : 'Belum ada latihan tercatat. Mulai dungeon pertamamu!';
+    list.append(empty);
+    return;
+  }
+
+  sessions.forEach(s => {
+    const card = document.createElement('article');
+    card.className = 'history-card';
+    card.onclick = () => openDetailModal(s);
+
+    const top = document.createElement('div');
+    top.className = 'history-top';
+    const left = document.createElement('div');
+    const title = document.createElement('h3');
+    title.textContent = s.title;
+    const date = document.createElement('div');
+    date.className = 'history-date';
+    date.textContent = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', {
+      timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short'
+    }).format(new Date(s.row.performed_at));
+    left.append(title, date);
+    top.append(left);
+
+    if (s.prs.length) {
+      const prBadge = document.createElement('span');
+      prBadge.className = 'chip pr';
+      prBadge.textContent = `★ ${s.prs.length} PR`;
+      top.append(prBadge);
+    }
+
+    const metrics = document.createElement('div');
+    metrics.className = 'history-metrics';
+    const m1 = document.createElement('div');
+    m1.innerHTML = `<small>${lang === 'en' ? 'TIME' : 'DURASI'}</small><b>${s.row.duration_minutes}m</b>`;
+    const m2 = document.createElement('div');
+    m2.innerHTML = `<small>VOLUME</small><b>${s.volume ? formatKg(s.volume) + ' kg' : '—'}</b>`;
+    const m3 = document.createElement('div');
+    m3.innerHTML = `<small>SETS</small><b>${s.setsCount || '—'}</b>`;
+    metrics.append(m1, m2, m3);
+
+    const chips = document.createElement('div');
+    chips.className = 'chip-row';
+    if (s.isRich) {
+      s.exercises.slice(0, 4).forEach(ex => {
+        const info = findExercise(ex.id);
+        const c = document.createElement('span');
+        c.className = 'chip';
+        c.textContent = `${lang === 'en' ? info.name : info.idName} · ${(ex.s || []).length}`;
+        chips.append(c);
+      });
+      if (s.exercises.length > 4) {
+        const more = document.createElement('span');
+        more.className = 'chip';
+        more.textContent = `+${s.exercises.length - 4}`;
+        chips.append(more);
+      }
+    } else if (s.plainNote) {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.textContent = s.plainNote;
+      chips.append(c);
+    }
+
+    card.append(top, metrics, chips);
+    list.append(card);
+  });
+}
+
+function renderProgress() {
+  const sessions = getAllParsedSessions();
+
+  // 1. 7-day volume bar chart
+  const chart = document.querySelector('#weeklyVolumeChart');
+  chart.replaceChildren();
+  const buckets = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86400000);
+    const key = dateKeyJakarta(d);
+    const label = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short' }).format(d).slice(0, 2).toUpperCase();
+    const daySessions = sessions.filter(s => dateKeyJakarta(s.row.performed_at) === key);
+    const vol = daySessions.reduce((sum, s) => sum + (s.volume || s.row.duration_minutes * 10), 0);
+    buckets.push({ label, vol, rawVol: daySessions.reduce((sum, s) => sum + s.volume, 0) });
+  }
+  const maxVol = Math.max(100, ...buckets.map(b => b.vol));
+  buckets.forEach(b => {
+    const col = document.createElement('div');
+    col.className = 'chart-col';
+    const val = document.createElement('small');
+    val.textContent = b.rawVol ? (b.rawVol >= 1000 ? `${(b.rawVol / 1000).toFixed(1)}k` : `${b.rawVol}`) : '';
+    const bar = document.createElement('div');
+    bar.className = `bar${b.vol ? '' : ' empty'}`;
+    bar.style.height = `${b.vol ? Math.max(10, Math.round((b.vol / maxVol) * 100)) : 4}%`;
+    const lbl = document.createElement('span');
+    lbl.textContent = b.label;
+    col.append(val, bar, lbl);
+    chart.append(col);
+  });
+
+  // 2. Weekly sets by muscle
+  const weekAgo = Date.now() - 7 * 86400000;
+  const muscleCounts = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0, cardio: 0 };
+  sessions.filter(s => new Date(s.row.performed_at).getTime() >= weekAgo).forEach(s => {
+    if (!s.isRich) return;
+    s.exercises.forEach(ex => {
+      const g = findExercise(ex.id).group;
+      if (g in muscleCounts) muscleCounts[g] += (ex.s || []).length;
+    });
+  });
+  const mContainer = document.querySelector('#muscleBars');
+  mContainer.replaceChildren();
+  const maxSets = Math.max(6, ...Object.values(muscleCounts));
+  Object.entries(muscleCounts).forEach(([g, count]) => {
+    const row = document.createElement('div');
+    row.className = 'attr-row';
+    const head = document.createElement('div');
+    head.className = 'attr-row-head';
+    const l = document.createElement('span');
+    l.textContent = groupLabel(g, lang);
+    const b = document.createElement('b');
+    b.textContent = `${count} sets`;
+    head.append(l, b);
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill';
+    fill.style.width = `${count ? Math.max(5, Math.round((count / maxSets) * 100)) : 0}%`;
+    track.append(fill);
+    row.append(head, track);
+    mContainer.append(row);
+  });
+
+  // 3. Exercise progression selector
+  const select = document.querySelector('#progressExerciseSelect');
+  const loggedIds = new Set();
+  sessions.forEach(s => {
+    if (!s.isRich) return;
+    s.exercises.forEach(ex => loggedIds.add(ex.id));
+  });
+  const prevChoice = select.value;
+  select.replaceChildren();
+  const pool = loggedIds.size ? [...loggedIds] : ['bench_press', 'squat', 'deadlift'];
+  pool.forEach(id => {
+    const info = findExercise(id);
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = lang === 'en' ? info.name : info.idName;
+    select.append(opt);
+  });
+  if (pool.includes(prevChoice)) select.value = prevChoice;
+  renderExerciseTrend(select.value);
+}
+
+function renderExerciseTrend(exId) {
+  const sessions = getAllParsedSessions().slice().reverse();
+  const points = [];
+  let bestWeight = 0;
+  let best1RM = 0;
+  sessions.forEach(s => {
+    if (!s.isRich) return;
+    const found = s.exercises.find(e => e.id === exId);
+    if (!found || !Array.isArray(found.s) || !found.s.length) return;
+    let sessBest1RM = 0;
+    found.s.forEach(set => {
+      const kg = Number(set[1]) || 0;
+      const reps = Number(set[2]) || 0;
+      if (kg > bestWeight) bestWeight = kg;
+      const est = epley1RM(kg, reps);
+      if (est > sessBest1RM) sessBest1RM = est;
+      if (est > best1RM) best1RM = est;
+    });
+    points.push({ date: dateKeyJakarta(s.row.performed_at).slice(5), val: Math.round(sessBest1RM) });
+  });
+
+  document.querySelector('#prBestWeight').textContent = bestWeight ? `${bestWeight} kg` : '—';
+  document.querySelector('#prBest1RM').textContent = best1RM ? `${Math.round(best1RM)} kg` : '—';
+  document.querySelector('#prSessions').textContent = points.length;
+
+  const wrap = document.querySelector('#exerciseTrendChart');
+  if (points.length < 1) {
+    wrap.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12px;padding:18px">${lang === 'en' ? 'Log this exercise to unlock its 1RM trend graph.' : 'Catat gerakan ini untuk melihat grafik tren 1RM.'}</div>`;
+    return;
+  }
+
+  const w = 520;
+  const h = 150;
+  const pad = 24;
+  const minV = Math.min(...points.map(p => p.val)) * 0.9;
+  const maxV = Math.max(...points.map(p => p.val)) * 1.1 || 10;
+  const coords = points.map((p, i) => {
+    const x = points.length === 1 ? w / 2 : pad + (i / (points.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((p.val - minV) / Math.max(1, maxV - minV)) * (h - pad * 2);
+    return { x, y, ...p };
+  });
+  const polyline = coords.map(c => `${c.x},${c.y}`).join(' ');
+  const dots = coords.map(c => `<circle cx="${c.x}" cy="${c.y}" r="4.5" fill="#6df0ff" stroke="#070a12" stroke-width="2"/><text x="${c.x}" y="${c.y - 10}" fill="#eef4ff" font-size="10" font-family="DM Mono" text-anchor="middle">${c.val}</text><text x="${c.x}" y="${h - 6}" fill="#8292ae" font-size="9" font-family="DM Mono" text-anchor="middle">${c.date}</text>`).join('');
+  wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block"><polyline fill="none" stroke="#6df0ff" stroke-width="2.5" points="${polyline}"/>${dots}</svg>`;
+}
+
+// ==========================================
+// LIVE WORKOUT LOGGER (HEVY STYLE)
+// ==========================================
+function startWorkoutFromRoutine(rt) {
+  if (activeSession && !confirm(lang === 'en' ? 'Replace active workout?' : 'Ganti sesi latihan yang sedang berjalan?')) return;
+  activeSession = {
+    title: rt ? rt.name : (lang === 'en' ? 'Evening Dungeon' : 'Latihan Malam'),
+    category: rt?.category || 'gym',
+    startedAt: Date.now(),
+    exercises: rt ? (rt.exercises || []).map(ex => {
+      const prev = getLastSetsForExercise(ex.id);
+      return {
+        id: ex.id,
+        restSec: ex.restSec ?? 90,
+        sets: (ex.sets || []).map((st, idx) => ({
+          type: st.type || 'N',
+          kg: prev[idx] ? prev[idx][1] : (st.kg ?? ''),
+          reps: prev[idx] ? prev[idx][2] : (st.reps ?? ''),
+          done: false
+        }))
+      };
+    }) : []
+  };
+  openLogger();
+}
+
+function openLogger() {
+  if (!activeSession) return;
+  document.querySelector('#loggerTitle').value = activeSession.title;
+  document.querySelector('#loggerOverlay').classList.add('open');
+  document.querySelector('#resumePill').hidden = true;
+  renderLogger();
+  if (!sessionTimerId) {
+    sessionTimerId = setInterval(updateLoggerStats, 1000);
+  }
+  updateLoggerStats();
+}
+
+function minimizeLogger() {
+  document.querySelector('#loggerOverlay').classList.remove('open');
+  if (activeSession) document.querySelector('#resumePill').hidden = false;
+}
+
+function updateLoggerStats() {
+  if (!activeSession) return;
+  const sec = Math.max(0, Math.floor((Date.now() - activeSession.startedAt) / 1000));
+  const formatted = formatDuration(sec);
+  document.querySelector('#loggerDuration').textContent = formatted;
+  document.querySelector('#resumeTimer').textContent = formatted;
+
+  let vol = 0;
+  let doneSets = 0;
+  activeSession.exercises.forEach(ex => {
+    ex.sets.forEach(st => {
+      if (st.done) {
+        doneSets++;
+        vol += (Number(st.kg) || 0) * (Number(st.reps) || 0);
+      }
+    });
+  });
+  document.querySelector('#loggerVolume').textContent = `${formatKg(vol)} kg`;
+  document.querySelector('#loggerSets').textContent = doneSets;
+}
+
+function renderLogger() {
+  const container = document.querySelector('#loggerExercises');
+  container.replaceChildren();
+  if (!activeSession) return;
+
+  if (!activeSession.exercises.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = lang === 'en' ? 'Tap "+ Add Exercise" below to start logging sets.' : 'Ketuk "+ Tambah Gerakan" di bawah untuk mulai mencatat set.';
+    container.append(empty);
+    return;
+  }
+
+  activeSession.exercises.forEach((ex, exIdx) => {
+    const info = findExercise(ex.id);
+    const prevSets = getLastSetsForExercise(ex.id);
+
+    const card = document.createElement('div');
+    card.className = 'ex-card';
+
+    const head = document.createElement('div');
+    head.className = 'ex-card-head';
+    const titleWrap = document.createElement('div');
+    const h4 = document.createElement('h4');
+    h4.textContent = lang === 'en' ? info.name : info.idName;
+    const sub = document.createElement('small');
+    sub.textContent = `${groupLabel(info.group, lang)} · ${info.eq}`;
+    titleWrap.append(h4, sub);
+
+    const tools = document.createElement('div');
+    tools.className = 'ex-tools';
+    const restSel = document.createElement('select');
+    restSel.className = 'rest-select';
+    [0, 30, 60, 90, 120, 150, 180].forEach(sec => {
+      const opt = document.createElement('option');
+      opt.value = sec;
+      opt.textContent = sec === 0 ? 'OFF' : `${sec}s`;
+      if (Number(ex.restSec) === sec) opt.selected = true;
+      restSel.append(opt);
+    });
+    restSel.onchange = () => { ex.restSec = Number(restSel.value); };
+
+    const rmBtn = document.createElement('button');
+    rmBtn.className = 'icon-btn';
+    rmBtn.type = 'button';
+    rmBtn.textContent = '✕';
+    rmBtn.onclick = () => {
+      activeSession.exercises.splice(exIdx, 1);
+      renderLogger();
+      updateLoggerStats();
+    };
+
+    tools.append(restSel, rmBtn);
+    head.append(titleWrap, tools);
+
+    const thead = document.createElement('div');
+    thead.className = 'set-table-head';
+    thead.innerHTML = '<span>SET</span><span>PREV</span><span>KG</span><span>REPS</span><span>✓</span>';
+
+    card.append(head, thead);
+
+    ex.sets.forEach((st, sIdx) => {
+      const row = document.createElement('div');
+      row.className = `set-row${st.done ? ' done' : ''}`;
+
+      const typeBtn = document.createElement('button');
+      typeBtn.className = 'set-type-btn';
+      typeBtn.type = 'button';
+      typeBtn.dataset.type = st.type;
+      typeBtn.textContent = st.type === 'N' ? String(sIdx + 1) : st.type;
+      typeBtn.title = 'Tap to change set type (Normal / Warmup / Drop / Failure)';
+      typeBtn.onclick = () => {
+        const nextIdx = (SET_TYPES.indexOf(st.type) + 1) % SET_TYPES.length;
+        st.type = SET_TYPES[nextIdx];
+        renderLogger();
+      };
+
+      const prevCell = document.createElement('div');
+      prevCell.className = 'prev-cell';
+      if (prevSets[sIdx]) {
+        prevCell.textContent = `${prevSets[sIdx][1]}kg × ${prevSets[sIdx][2]}`;
+      } else {
+        prevCell.textContent = '—';
+      }
+
+      const kgInput = document.createElement('input');
+      kgInput.className = 'set-input';
+      kgInput.type = 'number';
+      kgInput.inputMode = 'decimal';
+      kgInput.min = '0';
+      kgInput.step = '0.5';
+      kgInput.placeholder = '0';
+      kgInput.value = st.kg === '' || st.kg === undefined ? '' : st.kg;
+      kgInput.oninput = () => { st.kg = kgInput.value === '' ? '' : Number(kgInput.value); updateLoggerStats(); };
+
+      const repsInput = document.createElement('input');
+      repsInput.className = 'set-input';
+      repsInput.type = 'number';
+      repsInput.inputMode = 'numeric';
+      repsInput.min = '0';
+      repsInput.placeholder = '0';
+      repsInput.value = st.reps === '' || st.reps === undefined ? '' : st.reps;
+      repsInput.oninput = () => { st.reps = repsInput.value === '' ? '' : Number(repsInput.value); updateLoggerStats(); };
+
+      const doneBtn = document.createElement('button');
+      doneBtn.className = `set-done-btn${st.done ? ' checked' : ''}`;
+      doneBtn.type = 'button';
+      doneBtn.textContent = '✓';
+      doneBtn.onclick = () => {
+        st.done = !st.done;
+        row.classList.toggle('done', st.done);
+        doneBtn.classList.toggle('checked', st.done);
+        updateLoggerStats();
+        // Auto rest timer (skip on Drop sets, just like Hevy!)
+        if (st.done && ex.restSec > 0 && st.type !== 'D') {
+          startRestTimer(ex.restSec);
+        }
+      };
+
+      row.append(typeBtn, prevCell, kgInput, repsInput, doneBtn);
+      card.append(row);
+    });
+
+    const foot = document.createElement('div');
+    foot.className = 'ex-card-foot';
+    const addSetBtn = document.createElement('button');
+    addSetBtn.className = 'btn sm full';
+    addSetBtn.type = 'button';
+    addSetBtn.textContent = lang === 'en' ? '＋ Add Set' : '＋ Tambah Set';
+    addSetBtn.onclick = () => {
+      const last = ex.sets[ex.sets.length - 1];
+      ex.sets.push({ type: 'N', kg: last ? last.kg : '', reps: last ? last.reps : '', done: false });
+      renderLogger();
+    };
+    foot.append(addSetBtn);
+    if (ex.sets.length > 1) {
+      const remSetBtn = document.createElement('button');
+      remSetBtn.className = 'btn sm';
+      remSetBtn.type = 'button';
+      remSetBtn.textContent = '−';
+      remSetBtn.onclick = () => {
+        ex.sets.pop();
+        renderLogger();
+        updateLoggerStats();
+      };
+      foot.append(remSetBtn);
+    }
+
+    card.append(foot);
+    container.append(card);
+  });
+}
+
+// Rest timer with soft Web Audio beep
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => { osc.stop(); ctx.close(); }, 180);
+  } catch {}
+}
+
+function startRestTimer(seconds) {
+  clearInterval(restTimerId);
+  restTotal = seconds;
+  restRemaining = seconds;
+  document.querySelector('#restBar').hidden = false;
+  updateRestDisplay();
+  restTimerId = setInterval(() => {
+    restRemaining--;
+    if (restRemaining <= 0) {
+      stopRestTimer();
+      playBeep();
+      say(lang === 'en' ? 'Rest complete! Next set.' : 'Istirahat selesai! Lanjut set.');
+      return;
+    }
+    updateRestDisplay();
+  }, 1000);
+}
+
+function updateRestDisplay() {
+  document.querySelector('#restTimeDisplay').textContent = formatDuration(Math.max(0, restRemaining));
+  const pct = restTotal > 0 ? Math.max(0, Math.min(100, (restRemaining / restTotal) * 100)) : 0;
+  document.querySelector('#restProgressFill').style.width = `${pct}%`;
+}
+
+function stopRestTimer() {
+  clearInterval(restTimerId);
+  restTimerId = null;
+  document.querySelector('#restBar').hidden = true;
+}
+
+async function finishWorkout() {
+  if (!activeSession) return;
+  if (!user || !profile) {
+    say(lang === 'en' ? 'Sign in first to save your workout.' : 'Masuk akun dulu untuk menyimpan latihan.');
+    accountMode('login');
+    accountOverlay.classList.add('open');
+    return;
+  }
+
+  const title = document.querySelector('#loggerTitle').value.trim() || 'Workout';
+  const durationMin = Math.max(1, Math.min(600, Math.round((Date.now() - activeSession.startedAt) / 60000)));
+  const cleanedEx = [];
+  let totalVol = 0;
+  let totalSets = 0;
+  const prs = [];
+
+  activeSession.exercises.forEach(ex => {
+    const completedSets = ex.sets.filter(s => s.done);
+    if (!completedSets.length) return;
+    const prevBest = getBest1RMForExercise(ex.id).best1RM;
+    let sessionBest = 0;
+    const compactSets = completedSets.map(s => {
+      const kg = Number(s.kg) || 0;
+      const reps = Number(s.reps) || 0;
+      totalVol += kg * reps;
+      totalSets++;
+      const est = epley1RM(kg, reps);
+      if (est > sessionBest) sessionBest = est;
+      return [s.type, kg, reps];
+    });
+    if (prevBest > 0 && sessionBest > prevBest + 0.5) {
+      prs.push(findExercise(ex.id).name);
+    }
+    cleanedEx.push({ id: ex.id, s: compactSets });
+  });
+
+  if (!totalSets) {
+    say(lang === 'en' ? 'Check off at least 1 set before finishing.' : 'Centang minimal 1 set sebelum selesai.');
+    return;
+  }
+
+  const xpEarned = Math.min(250, 40 + totalSets * 8 + prs.length * 25);
+  const payload = JSON.stringify({
+    v: 1,
+    t: title,
+    vol: Math.round(totalVol),
+    sc: totalSets,
+    prs,
+    ex: cleanedEx
+  });
+
+  const btn = document.querySelector('#finishWorkoutBtn');
+  btn.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.from('workout_logs').insert({
+      user_id: user.id,
+      activity_type: activeSession.category || 'gym',
+      duration_minutes: durationMin,
+      notes: payload
+    }).select('id,activity_type,duration_minutes,notes,performed_at').single();
+    if (error) throw error;
+
+    workouts.unshift(data);
+    profile.xpTotal = (Number(profile.xpTotal) || 320) + xpEarned;
+    await saveProfile();
+
+    stopRestTimer();
+    clearInterval(sessionTimerId);
+    sessionTimerId = null;
+    activeSession = null;
+    document.querySelector('#loggerOverlay').classList.remove('open');
+    document.querySelector('#resumePill').hidden = true;
+
+    render();
+
+    // Dungeon Clear summary modal
+    document.querySelector('#clearTitle').textContent = title;
+    document.querySelector('#clearDuration').textContent = `${durationMin} min`;
+    document.querySelector('#clearVolume').textContent = `${formatKg(totalVol)} kg`;
+    document.querySelector('#clearSets').textContent = totalSets;
+    document.querySelector('#clearXP').textContent = `+${xpEarned} XP`;
+    const prWrap = document.querySelector('#clearPRs');
+    prWrap.replaceChildren();
+    prs.forEach(name => {
+      const chip = document.createElement('span');
+      chip.className = 'chip pr';
+      chip.textContent = `★ NEW PR: ${name}`;
+      prWrap.append(chip);
+    });
+    document.querySelector('#clearOverlay').classList.add('open');
+  } catch (err) {
+    say(lang === 'en' ? `Save failed: ${err.message}` : `Gagal simpan: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ==========================================
+// EXERCISE PICKER & ROUTINE BUILDER
+// ==========================================
+function openPicker(target) {
+  pickerTarget = target;
+  pickerGroup = 'all';
+  document.querySelector('#pickerSearch').value = '';
+  renderPicker();
+  document.querySelector('#pickerOverlay').classList.add('open');
+}
+
+function renderPicker() {
+  const pills = document.querySelector('#pickerGroups');
+  pills.replaceChildren();
+  EXERCISE_GROUPS.forEach(g => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `pill${pickerGroup === g.id ? ' active' : ''}`;
+    b.textContent = lang === 'en' ? g.en : g.idLabel;
+    b.onclick = () => { pickerGroup = g.id; renderPicker(); };
+    pills.append(b);
+  });
+
+  const q = document.querySelector('#pickerSearch').value.trim().toLowerCase();
+  const list = document.querySelector('#pickerList');
+  list.replaceChildren();
+  EXERCISES.filter(ex => {
+    if (pickerGroup !== 'all' && ex.group !== pickerGroup) return false;
+    if (!q) return true;
+    return ex.name.toLowerCase().includes(q) || ex.idName.toLowerCase().includes(q) || ex.group.includes(q);
+  }).forEach(ex => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'picker-item';
+    const left = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = lang === 'en' ? ex.name : ex.idName;
+    const sm = document.createElement('small');
+    sm.textContent = `${groupLabel(ex.group, lang)} · ${ex.eq}`;
+    left.append(b, sm);
+    const plus = document.createElement('span');
+    plus.style.color = 'var(--cyan)';
+    plus.textContent = '＋';
+    btn.append(left, plus);
+    btn.onclick = () => {
+      if (pickerTarget === 'logger' && activeSession) {
+        const prev = getLastSetsForExercise(ex.id);
+        activeSession.exercises.push({
+          id: ex.id,
+          restSec: 90,
+          sets: prev.length
+            ? prev.slice(0, 3).map(p => ({ type: 'N', kg: p[1], reps: p[2], done: false }))
+            : [{ type: 'N', kg: '', reps: 10, done: false }, { type: 'N', kg: '', reps: 10, done: false }, { type: 'N', kg: '', reps: 10, done: false }]
+        });
+        renderLogger();
+      } else if (pickerTarget === 'routine') {
+        routineDraft.push({
+          id: ex.id,
+          restSec: 90,
+          sets: [{ type: 'N', kg: 0, reps: 10 }, { type: 'N', kg: 0, reps: 10 }, { type: 'N', kg: 0, reps: 10 }]
+        });
+        renderRoutineDraft();
+      }
+      document.querySelector('#pickerOverlay').classList.remove('open');
+    };
+    list.append(btn);
+  });
+}
+
+function openRoutineModal(rt = null) {
+  editingRoutineId = rt ? rt.id : null;
+  document.querySelector('#routineModalTitle').textContent = rt
+    ? (lang === 'en' ? 'Edit Routine' : 'Edit Rutinitas')
+    : (lang === 'en' ? 'New Routine' : 'Rutinitas Baru');
+  document.querySelector('#routineNameInput').value = rt ? rt.name : '';
+  document.querySelector('#routineRankInput').value = rt ? (rt.rank || 'D-RANK') : 'D-RANK';
+  routineDraft = rt ? JSON.parse(JSON.stringify(rt.exercises || [])) : [];
+  renderRoutineDraft();
+  document.querySelector('#routineOverlay').classList.add('open');
+}
+
+function renderRoutineDraft() {
+  const wrap = document.querySelector('#routineExercisesDraft');
+  wrap.replaceChildren();
+  routineDraft.forEach((ex, idx) => {
+    const info = findExercise(ex.id);
+    const row = document.createElement('div');
+    row.className = 'picker-item';
+    const left = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = lang === 'en' ? info.name : info.idName;
+    const sm = document.createElement('small');
+    sm.textContent = `${(ex.sets || []).length} sets`;
+    left.append(b, sm);
+    const controls = document.createElement('div');
+    controls.style.display = 'flex';
+    controls.style.gap = '6px';
+    const addS = document.createElement('button');
+    addS.type = 'button';
+    addS.className = 'btn sm';
+    addS.textContent = '+Set';
+    addS.onclick = () => { ex.sets.push({ type: 'N', kg: 0, reps: 10 }); renderRoutineDraft(); };
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn sm danger';
+    rm.textContent = '✕';
+    rm.onclick = () => { routineDraft.splice(idx, 1); renderRoutineDraft(); };
+    controls.append(addS, rm);
+    row.append(left, controls);
+    wrap.append(row);
+  });
+}
+
+function openDetailModal(session) {
+  document.querySelector('#detailTitle').textContent = session.title;
+  document.querySelector('#detailMeta').textContent =
+    `${new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'full', timeStyle: 'short' }).format(new Date(session.row.performed_at))} · ${session.row.duration_minutes} min` +
+    (session.volume ? ` · ${formatKg(session.volume)} kg` : '');
+  const body = document.querySelector('#detailBody');
+  body.replaceChildren();
+  if (!session.isRich) {
+    const p = document.createElement('p');
+    p.textContent = session.plainNote || (lang === 'en' ? 'No additional details.' : 'Tidak ada catatan tambahan.');
+    body.append(p);
+  } else {
+    session.exercises.forEach(ex => {
+      const info = findExercise(ex.id);
+      const wrap = document.createElement('div');
+      wrap.className = 'detail-ex';
+      const h4 = document.createElement('h4');
+      h4.textContent = lang === 'en' ? info.name : info.idName;
+      wrap.append(h4);
+      (ex.s || []).forEach((st, i) => {
+        const line = document.createElement('div');
+        line.className = 'detail-set';
+        const l = document.createElement('span');
+        l.textContent = `Set ${i + 1} (${st[0]})`;
+        const r = document.createElement('b');
+        r.textContent = `${st[1]} kg × ${st[2]}`;
+        line.append(l, r);
+        wrap.append(line);
+      });
+      body.append(wrap);
+    });
+  }
+  document.querySelector('#detailOverlay').classList.add('open');
+}
+
+// ==========================================
+// SUPABASE AUTH & PROFILE SYNC
+// ==========================================
+function accountMessage(en, id = en) {
+  document.querySelector('#accountMessage').textContent = lang === 'en' ? en : id;
 }
 
 function oldLocalProfile(name) {
@@ -126,6 +1115,7 @@ function oldLocalProfile(name) {
 async function loadProfile(authUser) {
   user = authUser;
   workouts = [];
+  loadRoutines();
   const result = await supabaseClient.from('hunter_profiles').select('hunter_name,xp_total,completed,quest_date').eq('user_id', user.id).maybeSingle();
   if (result.error) throw result.error;
   if (result.data) {
@@ -139,20 +1129,19 @@ async function loadProfile(authUser) {
       completed: previous?.completed || [],
       questDate: previous?.questDate || todayJakarta()
     };
-    if (!await saveProfile()) throw new Error('Profile table is not ready yet. Run supabase-schema.sql in Supabase SQL Editor.');
+    if (!await saveProfile()) throw new Error('Profile table is not ready yet.');
   }
-  render();
   await loadWorkouts();
+  render();
 }
 
 async function loadWorkouts() {
   const { data, error } = await supabaseClient.from('workout_logs')
     .select('id,activity_type,duration_minutes,notes,performed_at')
     .order('performed_at', { ascending: false })
-    .limit(100);
+    .limit(120);
   if (error) throw error;
   workouts = data || [];
-  renderWorkouts();
 }
 
 async function saveProfile() {
@@ -167,7 +1156,6 @@ async function saveProfile() {
   }, { onConflict: 'user_id' });
   if (error) {
     console.error('Could not save hunter progress:', error.message);
-    say(lang === 'en' ? 'Progress could not sync. Check your connection.' : 'Progres belum tersinkron. Periksa koneksi internet.');
     return false;
   }
   return true;
@@ -181,11 +1169,93 @@ function accountMode(mode) {
   document.querySelector('.account-tabs').hidden = viewingProfile;
   document.querySelector('#registerTab').classList.toggle('selected', registering);
   document.querySelector('#loginTab').classList.toggle('selected', !registering);
-  document.querySelector('#accountHeading').innerHTML = lang === 'en'
+  document.querySelector('#accountHeading').textContent = lang === 'en'
     ? (viewingProfile ? 'Your hunter profile' : registering ? 'Create your hunter profile' : 'Sign in to your profile')
     : (viewingProfile ? 'Profil hunter kamu' : registering ? 'Buat profil hunter' : 'Masuk ke profil');
   document.querySelector('#accountMessage').textContent = '';
 }
+
+// ==========================================
+// EVENT WIRING
+// ==========================================
+document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+document.querySelector('#languageToggle').onclick = () => setLanguage(lang === 'en' ? 'id' : 'en');
+document.querySelector('#homeStartWorkout').onclick = () => switchTab('workout');
+document.querySelector('#startEmptyWorkout').onclick = () => startWorkoutFromRoutine(null);
+document.querySelector('#newRoutineBtn').onclick = () => openRoutineModal(null);
+document.querySelector('#closeRoutineBtn').onclick = () => document.querySelector('#routineOverlay').classList.remove('open');
+document.querySelector('#routineAddExBtn').onclick = () => openPicker('routine');
+document.querySelector('#saveRoutineBtn').onclick = () => {
+  const name = document.querySelector('#routineNameInput').value.trim();
+  if (!name) {
+    say(lang === 'en' ? 'Enter a routine name.' : 'Isi nama rutinitas.');
+    return;
+  }
+  if (!routineDraft.length) {
+    say(lang === 'en' ? 'Add at least 1 exercise.' : 'Tambahkan minimal 1 gerakan.');
+    return;
+  }
+  const rank = document.querySelector('#routineRankInput').value;
+  if (editingRoutineId) {
+    const idx = routines.findIndex(r => r.id === editingRoutineId);
+    if (idx >= 0) routines[idx] = { ...routines[idx], name, rank, exercises: routineDraft };
+  } else {
+    routines.unshift({ id: `rt_${Date.now()}`, name, rank, category: 'gym', exercises: routineDraft });
+  }
+  saveRoutines();
+  renderRoutines();
+  document.querySelector('#routineOverlay').classList.remove('open');
+  say(lang === 'en' ? 'Routine saved.' : 'Rutinitas tersimpan.');
+};
+
+document.querySelector('#minimizeLoggerBtn').onclick = minimizeLogger;
+document.querySelector('#resumePill').onclick = openLogger;
+document.querySelector('#addExerciseBtn').onclick = () => openPicker('logger');
+document.querySelector('#closePickerBtn').onclick = () => document.querySelector('#pickerOverlay').classList.remove('open');
+document.querySelector('#pickerSearch').oninput = renderPicker;
+document.querySelector('#finishWorkoutBtn').onclick = finishWorkout;
+document.querySelector('#discardWorkoutBtn').onclick = () => {
+  if (!confirm(lang === 'en' ? 'Discard this workout?' : 'Batalkan sesi latihan ini?')) return;
+  activeSession = null;
+  stopRestTimer();
+  clearInterval(sessionTimerId);
+  sessionTimerId = null;
+  document.querySelector('#loggerOverlay').classList.remove('open');
+  document.querySelector('#resumePill').hidden = true;
+};
+
+document.querySelector('#restMinusBtn').onclick = () => { restRemaining = Math.max(5, restRemaining - 15); updateRestDisplay(); };
+document.querySelector('#restPlusBtn').onclick = () => { restRemaining += 15; restTotal = Math.max(restTotal, restRemaining); updateRestDisplay(); };
+document.querySelector('#restSkipBtn').onclick = stopRestTimer;
+
+document.querySelector('#closeDetailBtn').onclick = () => document.querySelector('#detailOverlay').classList.remove('open');
+document.querySelector('#closeClearBtn').onclick = () => document.querySelector('#clearOverlay').classList.remove('open');
+document.querySelector('#progressExerciseSelect').onchange = e => renderExerciseTrend(e.target.value);
+
+document.querySelector('#accountButton').onclick = () => {
+  accountMode(profile ? 'profile' : 'register');
+  accountOverlay.classList.add('open');
+};
+document.querySelector('#closeAccountBtn').onclick = () => accountOverlay.classList.remove('open');
+document.querySelector('#registerTab').onclick = () => accountMode('register');
+document.querySelector('#loginTab').onclick = () => accountMode('login');
+document.querySelector('#logoutButton').onclick = async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) { accountMessage(error.message); return; }
+  user = null;
+  profile = null;
+  workouts = [];
+  loadRoutines();
+  render();
+  accountMode('login');
+  accountOverlay.classList.add('open');
+};
+
+accountOverlay.addEventListener('click', e => { if (e.target === accountOverlay && profile) accountOverlay.classList.remove('open'); });
+['pickerOverlay', 'routineOverlay', 'detailOverlay', 'clearOverlay'].forEach(id => {
+  const el = document.querySelector(`#${id}`);
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
 
 document.querySelector('#registerForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -196,26 +1266,25 @@ document.querySelector('#registerForm').addEventListener('submit', async event =
   button.disabled = true;
   try {
     const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: { data: { hunter_name: name }, emailRedirectTo: window.location.origin }
+      email, password, options: { data: { hunter_name: name }, emailRedirectTo: window.location.origin }
     });
     if (error) throw error;
     if (data.session && data.user) {
       user = data.user;
+      loadRoutines();
       const previous = oldLocalProfile(name);
       profile = { name, xpTotal: previous?.xpTotal || 320, completed: previous?.completed || [], questDate: previous?.questDate || todayJakarta() };
-      if (!await saveProfile()) throw new Error('Profile table is not ready yet. Run supabase-schema.sql in Supabase SQL Editor.');
+      await saveProfile();
       accountOverlay.classList.remove('open');
       render();
-      say(lang === 'en' ? 'Hunter account created and synced.' : 'Akun hunter dibuat dan tersinkron.');
+      say(lang === 'en' ? 'Hunter account created.' : 'Akun hunter dibuat.');
     } else {
       accountMode('login');
       accountMessage('Check your email to confirm the account, then sign in here.', 'Cek email untuk konfirmasi akun, lalu masuk dari sini.');
       document.querySelector('#loginEmail').value = email;
     }
   } catch (error) {
-    accountMessage(error.message || 'Could not create account.', error.message || 'Akun belum bisa dibuat.');
+    accountMessage(error.message || 'Could not create account.');
   } finally {
     button.disabled = false;
   }
@@ -235,7 +1304,7 @@ document.querySelector('#loginForm').addEventListener('submit', async event => {
     accountOverlay.classList.remove('open');
     say(lang === 'en' ? `Welcome back, ${profile.name}.` : `Selamat datang kembali, ${profile.name}.`);
   } catch (error) {
-    accountMessage(error.message || 'Could not sign in.', error.message || 'Tidak bisa masuk.');
+    accountMessage(error.message || 'Could not sign in.');
   } finally {
     button.disabled = false;
   }
@@ -243,67 +1312,12 @@ document.querySelector('#loginForm').addEventListener('submit', async event => {
 
 document.querySelector('#resendConfirmation').addEventListener('click', async () => {
   const email = document.querySelector('#loginEmail').value.trim();
-  if (!email) {
-    accountMessage('Enter your email first.', 'Isi email dulu.');
-    return;
-  }
+  if (!email) { accountMessage('Enter your email first.', 'Isi email dulu.'); return; }
   const { error } = await supabaseClient.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin } });
   if (error) accountMessage(error.message);
-  else accountMessage('Confirmation email sent. Check your inbox and spam folder.', 'Email konfirmasi dikirim. Cek inbox dan folder spam.');
+  else accountMessage('Confirmation email sent.', 'Email konfirmasi dikirim.');
 });
 
-document.querySelector('#workoutForm').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!user || !profile) {
-    accountMode('register');
-    accountOverlay.classList.add('open');
-    return;
-  }
-  const button = document.querySelector('#workoutForm button[type="submit"]');
-  button.disabled = true;
-  const entry = {
-    user_id: user.id,
-    activity_type: document.querySelector('#workoutType').value,
-    duration_minutes: Number(document.querySelector('#workoutDuration').value),
-    notes: document.querySelector('#workoutNotes').value.trim() || null
-  };
-  try {
-    const { data, error } = await supabaseClient.from('workout_logs').insert(entry)
-      .select('id,activity_type,duration_minutes,notes,performed_at').single();
-    if (error) throw error;
-    workouts.unshift(data);
-    renderWorkouts();
-    document.querySelector('#workoutForm').reset();
-    document.querySelector('#workoutType').value = 'gym';
-    say(lang === 'en' ? 'Workout saved online.' : 'Latihan tersimpan online.');
-  } catch (error) {
-    say(lang === 'en' ? `Workout not saved: ${error.message}` : `Latihan belum tersimpan: ${error.message}`);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-document.querySelector('#accountButton').onclick = () => {
-  accountMode(profile ? 'profile' : 'register');
-  accountOverlay.classList.add('open');
-};
-document.querySelector('#registerTab').onclick = () => accountMode('register');
-document.querySelector('#loginTab').onclick = () => accountMode('login');
-document.querySelector('#logoutButton').onclick = async () => {
-  const { error } = await supabaseClient.auth.signOut();
-  if (error) {
-    accountMessage(error.message);
-    return;
-  }
-  user = null;
-  profile = null;
-  workouts = [];
-  render();
-  accountMode('login');
-  accountOverlay.classList.add('open');
-};
-
-checks.forEach(check => { check.dataset.quest = check.dataset.quest || check.parentElement.querySelector('b').textContent; });
 checks.forEach(check => check.addEventListener('change', async () => {
   if (!user || !profile) {
     check.checked = false;
@@ -327,26 +1341,18 @@ checks.forEach(check => check.addEventListener('change', async () => {
   say(lang === 'en' ? (check.checked ? `Quest complete! +${amount} XP` : 'Quest unchecked.') : (check.checked ? `Misi selesai! +${amount} XP` : 'Misi dibuka kembali.'));
 }));
 
-document.querySelector('#languageToggle').onclick = () => setLanguage(lang === 'en' ? 'id' : 'en');
-accountOverlay.addEventListener('click', event => { if (event.target === accountOverlay && profile) accountOverlay.classList.remove('open'); });
-
 function tick() {
-  document.querySelector('#clock').textContent = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) + ' WIB';
+  document.querySelector('#clock').textContent = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  }).format(new Date()) + ' WIB';
 }
 tick();
 setInterval(tick, 1000);
 
-const overlay = document.querySelector('#overlay');
-document.querySelector('#openDungeon').onclick = () => overlay.classList.add('open');
-document.querySelector('#closeModal').onclick = () => overlay.classList.remove('open');
-document.querySelector('#goQuest').onclick = () => { overlay.classList.remove('open'); document.querySelector('#quests').scrollIntoView({ behavior: 'smooth' }); };
-document.querySelector('#scrollQuest').onclick = () => document.querySelector('#quests').scrollIntoView({ behavior: 'smooth' });
-overlay.onclick = event => { if (event.target === overlay) overlay.classList.remove('open'); };
-
 async function start() {
+  loadRoutines();
   setLanguage(lang);
   accountMode('register');
-  render();
   const { data, error } = await supabaseClient.auth.getSession();
   if (error) {
     accountMessage(error.message);
@@ -354,9 +1360,9 @@ async function start() {
     try {
       await loadProfile(data.session.user);
       accountOverlay.classList.remove('open');
-    } catch (profileError) {
-      console.error('Could not load hunter profile:', profileError.message);
-      accountMessage('Could not load your online data. Check the workout_logs table in Supabase SQL Editor.', 'Data online belum bisa dimuat. Cek tabel workout_logs di SQL Editor Supabase.');
+    } catch (err) {
+      console.error('Could not load profile:', err.message);
+      accountMessage('Could not load your online data. Please sign in again.', 'Data online belum bisa dimuat. Silakan masuk ulang.');
       accountMode('login');
       accountOverlay.classList.add('open');
     }
@@ -368,5 +1374,5 @@ async function start() {
 void start();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Web app offline shell not installed:', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW not installed:', err)));
 }

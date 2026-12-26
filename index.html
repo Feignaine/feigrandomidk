@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#080b13" />
+  <meta name="theme-color" content="#070a12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="FEIG Hunter" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,32 +11,368 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>FEIG // Hunter System</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
-    :root{--bg:#080b13;--panel:#101521;--panel2:#121a29;--line:#273246;--text:#edf3ff;--muted:#8290a9;--cyan:#80f3ff;--blue:#5e9cff;--violet:#a58bff;--lime:#beff8b;--orange:#ffbf72}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 74% 6%,#18254a 0,transparent 31%),radial-gradient(ellipse at 2% 70%,#10202b 0,transparent 30%),var(--bg);color:var(--text);font-family:Manrope,system-ui,sans-serif;min-height:100vh}button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1220px;margin:auto;padding:25px 32px 48px}.top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;padding:4px 0 21px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.12em;font-size:13px}.brand-icon{width:32px;height:32px;border:1px solid var(--cyan);display:grid;place-items:center;color:var(--cyan);transform:rotate(45deg);box-shadow:0 0 18px #80f3ff25}.brand-icon span{transform:rotate(-45deg)}.brand small{font:10px 'DM Mono';color:var(--muted);display:block;letter-spacing:.2em;margin-top:3px}.top-right{display:flex;align-items:center;gap:20px;font:11px 'DM Mono';color:var(--muted)}.status-dot{display:inline-block;width:7px;height:7px;background:var(--lime);border-radius:50%;box-shadow:0 0 10px var(--lime);margin-right:7px}.profile{border:1px solid var(--line);border-radius:7px;padding:9px 13px;color:var(--text);background:transparent;white-space:nowrap}
-    .lang{background:transparent;border:1px solid var(--line);border-radius:4px;padding:7px 9px;font:10px 'DM Mono';color:var(--cyan)}.hero{display:grid;grid-template-columns:1fr 325px;gap:28px;align-items:center;padding:45px 0 34px}.eyebrow{font:11px 'DM Mono';letter-spacing:.22em;text-transform:uppercase;color:var(--cyan)}h1{font-size:clamp(35px,5vw,58px);line-height:1.03;letter-spacing:-.055em;margin:13px 0 12px}.hero p{color:#a3afc3;max-width:530px;font-size:14px;line-height:1.75;margin:0}.hero p b{color:var(--text)}.hero-actions{display:flex;gap:11px;margin-top:24px}.btn{border:1px solid var(--line);background:#111827;padding:12px 17px;border-radius:5px;font-size:12px;font-weight:700;transition:.2s}.btn:hover{border-color:var(--cyan);transform:translateY(-2px)}.btn.primary{color:#061016;background:var(--cyan);border-color:var(--cyan);box-shadow:0 8px 25px #80f3ff24}.btn.primary:hover{background:#b4faff}.hero-card{position:relative;overflow:hidden;border:1px solid #91aaff32;border-radius:9px;background:linear-gradient(145deg,#202c4b 0,#111827 62%,#101722);min-height:194px;padding:21px}.hero-card:after{content:'✦';position:absolute;font-size:150px;color:#a58bff0b;right:10px;top:23px}.card-top{font:10px 'DM Mono';color:var(--muted);letter-spacing:.15em}.rank{font-size:52px;font-weight:800;line-height:1;margin:14px 0 6px;color:#d5cbff;text-shadow:0 0 24px #a58bff70}.rank-sub{font:11px 'DM Mono';color:var(--violet)}.meter{height:5px;background:#ffffff12;border-radius:9px;margin-top:18px;overflow:hidden}.meter i{display:block;width:64%;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:0 0 10px var(--cyan)}.meter-note{display:flex;justify-content:space-between;margin-top:7px;font:10px 'DM Mono';color:var(--muted)}
-    .section-head{display:flex;align-items:end;justify-content:space-between;margin:12px 0 13px}.section-head h2{margin:0;font-size:17px;letter-spacing:-.03em}.section-head span{font:10px 'DM Mono';color:var(--muted);letter-spacing:.1em}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:15px}.panel{border:1px solid var(--line);background:linear-gradient(145deg,#121927e8,#0e131ee8);border-radius:7px;padding:20px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{padding:13px;border:1px solid #ffffff0d;background:#ffffff03;border-radius:5px}.stat label{font:9px 'DM Mono';letter-spacing:.13em;color:var(--muted)}.stat strong{display:block;font-size:22px;margin:5px 0 1px}.stat small{font-size:10px;color:#68758c}.quest{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid #ffffff0d}.quest:last-child{border:0;padding-bottom:0}.check{width:19px;height:19px;accent-color:#80f3ff;cursor:pointer}.quest-copy{flex:1}.quest-copy b{font-size:12px}.quest-copy small{display:block;color:var(--muted);font:10px 'DM Mono';margin-top:4px}.xp{color:var(--cyan);font:10px 'DM Mono'}.right-col{display:grid;gap:15px}.dungeon{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff0d}.dungeon:last-child{border:0;padding-bottom:0}.portal{width:43px;height:43px;flex:none;border:1px solid #6486c766;border-radius:50%;display:grid;place-items:center;color:#a6baff;background:radial-gradient(circle,#6275aa50,#121827 67%);box-shadow:inset 0 0 10px #a9bcff1c}.dungeon-info{flex:1}.dungeon-info b{font-size:11px}.dungeon-info small{display:block;font:9px 'DM Mono';color:var(--muted);margin-top:5px}.difficulty{font:9px 'DM Mono';color:var(--orange);border:1px solid #ffbf7233;padding:4px 6px;border-radius:3px}.feed{font-size:11px;color:#a0adc2;line-height:1.7}.feed strong{color:var(--cyan);font-weight:600}.feed time{display:block;font:9px 'DM Mono';color:#64728b;margin-top:5px}.footer{display:flex;justify-content:space-between;padding-top:19px;margin-top:24px;border-top:1px solid #ffffff10;color:#65728a;font:9px 'DM Mono';letter-spacing:.08em}.toast{position:fixed;right:25px;bottom:24px;background:#172536;border:1px solid #80f3ff66;padding:13px 17px;border-radius:6px;font-size:12px;box-shadow:0 12px 40px #0008;transform:translateY(100px);opacity:0;transition:.3s;z-index:3}.toast.show{transform:none;opacity:1}.overlay{position:fixed;inset:0;background:#03050bd9;display:none;place-items:center;padding:20px;z-index:2}.overlay.open{display:grid}.modal{max-width:420px;width:100%;max-height:calc(100vh - 40px);overflow-y:auto;background:#121927;border:1px solid #80f3ff66;border-radius:8px;padding:25px;box-shadow:0 0 70px #558bff25}.modal h3{margin:0 0 8px}.modal p{color:#9aa8bf;font-size:13px;line-height:1.6}.modal .btn{margin-top:10px;width:100%}.account-modal{max-width:390px}.account-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:17px 0}.account-tabs .btn{margin:0;padding:10px}.account-tabs .selected{border-color:var(--cyan);color:var(--cyan)}.account-form{display:grid;gap:10px}.account-form[hidden]{display:none}.account-form input{width:100%;border:1px solid var(--line);border-radius:5px;background:#090e18;color:var(--text);padding:12px;font:12px 'DM Mono';outline:none}.account-form input:focus{border-color:var(--cyan)}.account-note{font-size:10px!important;color:var(--muted)!important;margin:12px 0 0}.account-message{min-height:18px;color:var(--orange);font-size:11px;margin:8px 0 0}
-    @media(max-width:760px){.shell{padding:18px 16px 32px}.hero{grid-template-columns:1fr;padding:35px 0 24px;gap:19px}.hero-card{min-height:170px}.grid{grid-template-columns:1fr}.top-right .sys{display:none}.stats{grid-template-columns:repeat(2,1fr)}.footer{gap:12px;flex-wrap:wrap}.hero-actions{flex-wrap:wrap}}
-  </style>
-  <style>
-    .training-section{margin-top:28px}.training-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.training-stat{padding:15px;border:1px solid #ffffff12;border-radius:6px;background:#ffffff04}.training-stat label{font:9px 'DM Mono';letter-spacing:.12em;color:var(--muted)}.training-stat strong{display:block;font-size:27px;margin:6px 0 0}.training-stat strong small{font:11px 'DM Mono';color:var(--cyan)}.training-stat>small{font:10px 'DM Mono';color:#68758c}.workout-form{display:grid;grid-template-columns:1.15fr .7fr 1.5fr auto;align-items:end;gap:10px;padding-bottom:21px;border-bottom:1px solid #ffffff10}.workout-form label{display:grid;gap:7px;min-width:0}.workout-form label>span{font:9px 'DM Mono';letter-spacing:.1em;color:var(--muted);text-transform:uppercase}.workout-form input,.workout-form select{width:100%;min-width:0;height:42px;border:1px solid var(--line);border-radius:5px;background:#090e18;color:var(--text);padding:0 11px;font:11px 'DM Mono';outline:none}.workout-form input:focus,.workout-form select:focus{border-color:var(--cyan)}.workout-submit{height:42px;margin:0!important;white-space:nowrap}.training-history-head{display:flex;align-items:center;justify-content:space-between;margin:19px 0 5px}.training-history-head h3{font-size:13px;margin:0}.training-history-head span{font:9px 'DM Mono';color:var(--muted);letter-spacing:.1em}.workout-list{display:grid}.workout-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff0d}.workout-row:last-child{border-bottom:0}.workout-row strong{display:block;font-size:11px}.workout-row small{display:block;margin-top:4px;font:9px 'DM Mono';color:var(--muted)}.workout-duration{font:11px 'DM Mono';color:var(--cyan);white-space:nowrap}.workout-empty{margin:10px 0 0;color:var(--muted);font-size:11px}.workout-empty[hidden]{display:none}
-    @media(max-width:760px){.training-section{margin-top:23px}.training-panel{padding:15px}.workout-form{grid-template-columns:1fr 1fr}.workout-form .workout-notes-label{grid-column:1/-1}.workout-submit{grid-column:1/-1}.training-stat{padding:12px}.training-stat strong{font-size:24px}}
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main class="shell">
-    <header class="top"><div class="brand"><div class="brand-icon"><span>F</span></div><div>FEIG <small>HUNTER SYSTEM</small></div></div><div class="top-right"><span class="sys"><i class="status-dot"></i>SYSTEM ONLINE</span><span id="clock">00:00:00 WIB</span><button class="lang" id="languageToggle">EN / ID</button><button class="profile" id="accountButton">◉ &nbsp; ACCOUNT</button></div></header>
-    <section class="hero"><div><div class="eyebrow">// Selamat datang kembali, hunter</div><h1>Bangkit.<br/>Jadi lebih kuat.</h1><p>Gerbang sudah terbuka. Selesaikan misi harian, kumpulkan XP, dan temukan <b>seberapa jauh kamu bisa naik level.</b></p><div class="hero-actions"><button class="btn primary" id="openDungeon">↗ &nbsp; MASUK DUNGEON</button><button class="btn" id="scrollQuest">LIHAT MISI ↓</button></div></div><aside class="hero-card"><div class="card-top">HUNTER RANK // CURRENT</div><div class="rank">E<span style="font-size:23px;color:#a58bff">—</span></div><div class="rank-sub">AWAKENED HUNTER</div><div class="meter"><i></i></div><div class="meter-note"><span id="xpLabel">320 / 500 XP</span><span>LEVEL 04</span></div></aside></section>
-    <div class="section-head"><h2>Status Hunter</h2><span>PROFILE // 001</span></div><section class="panel stats"><div class="stat"><label>LEVEL</label><strong id="level">04</strong><small>Hunter pemula</small></div><div class="stat"><label>STRENGTH</label><strong>18</strong><small>+2 minggu ini</small></div><div class="stat"><label>AGILITY</label><strong>14</strong><small>Kecepatan gerak</small></div><div class="stat"><label>FOCUS</label><strong>21</strong><small>Stat tertinggimu</small></div></section>
-    <section class="training-section" id="training"><div class="section-head"><h2 data-en="Training Progress" data-id="Progres Latihan">Training Progress</h2><span data-en="PHYSICAL // SYNCED ONLINE" data-id="FISIK // TERSIMPAN ONLINE">PHYSICAL // SYNCED ONLINE</span></div><div class="panel training-panel"><div class="training-summary"><div class="training-stat"><label data-en="LAST 7 DAYS" data-id="7 HARI TERAKHIR">LAST 7 DAYS</label><strong><span id="trainingMinutes">0</span><small data-en=" min" data-id=" mnt"> min</small></strong><small data-en="training time" data-id="durasi latihan">training time</small></div><div class="training-stat"><label data-en="SESSIONS" data-id="SESI">SESSIONS</label><strong id="trainingSessions">0</strong><small data-en="logged workouts" data-id="latihan tercatat">logged workouts</small></div></div><form id="workoutForm" class="workout-form"><label><span data-en="Activity" data-id="Aktivitas">Activity</span><select id="workoutType" required><option value="gym" data-en="Strength training / gym" data-id="Latihan beban / gym">Strength training / gym</option><option value="run" data-en="Running" data-id="Lari">Running</option><option value="cardio" data-en="Cardio" data-id="Kardio">Cardio</option><option value="sport" data-en="Sports" data-id="Olahraga">Sports</option><option value="other" data-en="Other" data-id="Lainnya">Other</option></select></label><label><span data-en="Duration (minutes)" data-id="Durasi (menit)">Duration (minutes)</span><input id="workoutDuration" type="number" min="1" max="600" inputmode="numeric" required placeholder="45" /></label><label class="workout-notes-label"><span data-en="Notes (optional)" data-id="Catatan (opsional)">Notes (optional)</span><input id="workoutNotes" type="text" maxlength="160" placeholder="e.g. legs, 5 km, futsal" data-en-placeholder="e.g. legs, 5 km, futsal" data-id-placeholder="mis. kaki, 5 km, futsal" /></label><button class="btn primary workout-submit" type="submit" data-en="SAVE SESSION" data-id="SIMPAN SESI">SAVE SESSION</button></form><div class="training-history-head"><h3 data-en="Recent sessions" data-id="Sesi terbaru">Recent sessions</h3><span data-en="LAST 5" data-id="5 TERAKHIR">LAST 5</span></div><div id="workoutList" class="workout-list"></div><p id="workoutEmpty" class="workout-empty" data-en="No workouts logged yet." data-id="Belum ada latihan tercatat.">No workouts logged yet.</p></div></section>
-    <div class="grid" style="margin-top:25px"><section id="quests"><div class="section-head"><h2>Misi Harian</h2><span id="questCount">0 / 3 SELESAI</span></div><div class="panel"><label class="quest"><input class="check" type="checkbox" data-xp="50"><span class="quest-copy"><b>Bangun sebelum jam 7</b><small>Disiplin adalah skill pertama.</small></span><span class="xp">+50 XP</span></label><label class="quest"><input class="check" type="checkbox" data-xp="75"><span class="quest-copy"><b>Gerakkan badan 20 menit</b><small>Latihan fisik // stat: STR</small></span><span class="xp">+75 XP</span></label><label class="quest"><input class="check" type="checkbox" data-xp="50"><span class="quest-copy"><b>Baca atau belajar 15 menit</b><small>Asah fokus // stat: INT</small></span><span class="xp">+50 XP</span></label></div></section>
-      <div class="right-col"><section><div class="section-head"><h2>Gerbang Terdekat</h2><span>3 AVAILABLE</span></div><div class="panel"><div class="dungeon"><div class="portal">✧</div><div class="dungeon-info"><b>Rift: Hutan Senyap</b><small>Estimasi 15 menit · solo</small></div><span class="difficulty">E-RANK</span></div><div class="dungeon"><div class="portal">◈</div><div class="dungeon-info"><b>Rift: Menara Kabut</b><small>Estimasi 25 menit · party 2+</small></div><span class="difficulty">D-RANK</span></div><div class="dungeon"><div class="portal">⌘</div><div class="dungeon-info"><b>Rift: Labirin Kaca</b><small>Estimasi 40 menit · solo</small></div><span class="difficulty">C-RANK</span></div></div></section><section><div class="section-head"><h2>System Log</h2><span>RECENT</span></div><div class="panel feed"><strong>[SYSTEM]</strong> Status hunter berhasil dimuat.<time>BARU SAJA · FEIG SYSTEM</time></div></section></div></div>
-    <footer class="footer"><span>FEIG.MY.ID // HUNTER SYSTEM</span><span>BUILT FOR YOUR NEXT LEVEL ✦</span><span>v1.0.0</span></footer>
+    <header class="top">
+      <div class="brand">
+        <div class="brand-icon"><span>F</span></div>
+        <div>FEIG <small>HUNTER SYSTEM</small></div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button class="active" data-tab="status" data-en="Status" data-id="Status">Status</button>
+        <button data-tab="workout" data-en="Workout" data-id="Latihan">Workout</button>
+        <button data-tab="history" data-en="History" data-id="Riwayat">History</button>
+        <button data-tab="progress" data-en="Progress" data-id="Progres">Progress</button>
+      </nav>
+
+      <div class="top-right">
+        <button class="lang" id="languageToggle" type="button">EN / ID</button>
+        <button class="profile" id="accountButton" type="button">◉ <span class="profile-label">ACCOUNT</span></button>
+      </div>
+    </header>
+
+    <!-- STATUS / HOME VIEW -->
+    <section class="view active" id="view-status">
+      <div class="hero-grid">
+        <div class="hunter-card">
+          <div class="hunter-top">
+            <div>
+              <div class="eyebrow" data-en="// HUNTER STATUS" data-id="// STATUS HUNTER">// HUNTER STATUS</div>
+              <div class="rank-badge">
+                <span class="rank-letter" id="rankLetter">E</span>
+                <div class="rank-meta">
+                  <small id="rankTitle">AWAKENED HUNTER</small>
+                  <b id="levelLabel">LEVEL 04</b>
+                </div>
+              </div>
+            </div>
+            <span class="hunter-name-pill" id="hunterNamePill">GUEST</span>
+          </div>
+          <div>
+            <div class="meter"><i id="xpBar"></i></div>
+            <div class="meter-note">
+              <span id="xpLabel">320 / 500 XP</span>
+              <span id="xpNextLabel">NEXT RANK: D</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <div class="eyebrow" data-en="// GATE OPEN" data-id="// GERBANG TERBUKA">// GATE OPEN</div>
+            <h1 data-en="Train like a Shadow Monarch." data-id="Latihan seperti Shadow Monarch.">Train like a Shadow Monarch.</h1>
+            <p data-en="Log sets, track previous weights, auto-run rest timers, and level up every session." data-id="Catat set &amp; beban, lihat beban sebelumnya, timer istirahat otomatis, dan naik level tiap sesi.">Log sets, track previous weights, auto-run rest timers, and level up every session.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn primary full" id="homeStartWorkout" type="button" data-en="＋ START WORKOUT" data-id="＋ MULAI LATIHAN">＋ START WORKOUT</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <label data-en="7D SESSIONS" data-id="SESI 7 HARI">7D SESSIONS</label>
+          <strong id="statSessions">0</strong>
+          <small data-en="completed" data-id="selesai">completed</small>
+        </div>
+        <div class="stat-box">
+          <label data-en="7D VOLUME" data-id="VOLUME 7 HARI">7D VOLUME</label>
+          <strong id="statVolume">0</strong>
+          <small>kg lifted</small>
+        </div>
+        <div class="stat-box">
+          <label data-en="7D TIME" data-id="DURASI 7 HARI">7D TIME</label>
+          <strong id="statMinutes">0</strong>
+          <small data-en="minutes" data-id="menit">minutes</small>
+        </div>
+        <div class="stat-box">
+          <label data-en="STREAK" data-id="STREAK">STREAK</label>
+          <strong id="statStreak">0</strong>
+          <small data-en="days" data-id="hari">days</small>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <section>
+          <div class="section-head">
+            <h2 data-en="Daily Quests" data-id="Misi Harian">Daily Quests</h2>
+            <span id="questCount">0 / 3 COMPLETE</span>
+          </div>
+          <div class="panel">
+            <label class="quest">
+              <input class="check" type="checkbox" data-quest="Wake up before 7 AM" data-xp="50" />
+              <span class="quest-copy">
+                <b data-en="Wake up before 7 AM" data-id="Bangun sebelum jam 7">Wake up before 7 AM</b>
+                <small data-en="Discipline // stat: FOC" data-id="Disiplin // stat: FOC">Discipline // stat: FOC</small>
+              </span>
+              <span class="xp-tag">+50 XP</span>
+            </label>
+            <label class="quest">
+              <input class="check" type="checkbox" data-quest="Move your body for 20 minutes" data-xp="75" />
+              <span class="quest-copy">
+                <b data-en="Complete a workout session" data-id="Selesaikan 1 sesi latihan">Complete a workout session</b>
+                <small data-en="Physical training // stat: STR" data-id="Latihan fisik // stat: STR">Physical training // stat: STR</small>
+              </span>
+              <span class="xp-tag">+75 XP</span>
+            </label>
+            <label class="quest">
+              <input class="check" type="checkbox" data-quest="Read or study for 15 minutes" data-xp="50" />
+              <span class="quest-copy">
+                <b data-en="Read or study for 15 minutes" data-id="Baca atau belajar 15 menit">Read or study for 15 minutes</b>
+                <small data-en="Sharpen focus // stat: INT" data-id="Asah fokus // stat: INT">Sharpen focus // stat: INT</small>
+              </span>
+              <span class="xp-tag">+50 XP</span>
+            </label>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2 data-en="Hunter Attributes" data-id="Atribut Hunter">Hunter Attributes</h2>
+            <span data-en="REAL STATS" data-id="STAT NYATA">REAL STATS</span>
+          </div>
+          <div class="panel">
+            <div class="attr-bars" id="attrBars"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- WORKOUT / ROUTINES VIEW (HEVY STYLE) -->
+    <section class="view" id="view-workout">
+      <div class="quick-start-card">
+        <div>
+          <div class="eyebrow" data-en="// QUICK START" data-id="// MULAI CEPAT">// QUICK START</div>
+          <h3 data-en="Empty Workout" data-id="Latihan Bebas">Empty Workout</h3>
+          <p data-en="Start tracking immediately and add exercises on the fly." data-id="Mulai langsung dan tambahkan gerakan saat latihan berjalan.">Start tracking immediately and add exercises on the fly.</p>
+        </div>
+        <button class="btn primary" id="startEmptyWorkout" type="button" data-en="＋ START EMPTY" data-id="＋ MULAI BEBAS">＋ START EMPTY</button>
+      </div>
+
+      <div class="section-head">
+        <h2 data-en="Routines // Dungeons" data-id="Rutinitas // Dungeon">Routines // Dungeons</h2>
+        <button class="btn sm violet" id="newRoutineBtn" type="button" data-en="＋ New Routine" data-id="＋ Rutinitas Baru">＋ New Routine</button>
+      </div>
+      <div class="routine-grid" id="routineGrid"></div>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section class="view" id="view-history">
+      <div class="section-head" style="margin-top:4px">
+        <h2 data-en="Workout History" data-id="Riwayat Latihan">Workout History</h2>
+        <span id="historyTotalLabel">0 SESSIONS</span>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <!-- PROGRESS VIEW -->
+    <section class="view" id="view-progress">
+      <div class="progress-grid">
+        <section>
+          <div class="section-head" style="margin-top:4px">
+            <h2 data-en="Last 7 Days Volume" data-id="Volume 7 Hari Terakhir">Last 7 Days Volume</h2>
+            <span>KG</span>
+          </div>
+          <div class="panel">
+            <div class="chart-bars" id="weeklyVolumeChart"></div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head" style="margin-top:4px">
+            <h2 data-en="Weekly Sets by Muscle" data-id="Set Mingguan per Otot">Weekly Sets by Muscle</h2>
+            <span>SETS</span>
+          </div>
+          <div class="panel">
+            <div class="attr-bars" id="muscleBars"></div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <div class="section-head">
+          <h2 data-en="Exercise Progression &amp; 1RM" data-id="Progres Gerakan &amp; Est. 1RM">Exercise Progression &amp; 1RM</h2>
+          <span data-en="EPLEY 1RM" data-id="EPLEY 1RM">EPLEY 1RM</span>
+        </div>
+        <div class="panel">
+          <select id="progressExerciseSelect" class="select-input"></select>
+          <div class="pr-summary">
+            <div class="pr-box"><small data-en="BEST WEIGHT" data-id="BEBAN TERBAIK">BEST WEIGHT</small><b id="prBestWeight">—</b></div>
+            <div class="pr-box"><small data-en="EST. 1RM" data-id="EST. 1RM">EST. 1RM</small><b id="prBest1RM">—</b></div>
+            <div class="pr-box"><small data-en="SESSIONS" data-id="SESI">SESSIONS</small><b id="prSessions">0</b></div>
+          </div>
+          <div class="svg-chart-wrap" id="exerciseTrendChart"></div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <span>FEIG.MY.ID // HUNTER SYSTEM</span>
+      <span id="clock">00:00:00 WIB</span>
+      <span>v2.0 // HEVY MODE</span>
+    </footer>
   </main>
-  <div class="toast" id="toast"></div><div class="overlay" id="overlay"><div class="modal"><div class="eyebrow">// GATE DETECTED</div><h3>Siap masuk dungeon?</h3><p>Rift Hutan Senyap menunggu. Selesaikan satu misi dulu untuk pemanasan, lalu gas!</p><button class="btn primary" id="goQuest">CEK MISI HARIAN</button><button class="btn" id="closeModal">NANTI DULU</button></div></div>
-  <div class="overlay" id="accountOverlay"><section class="modal account-modal"><div class="eyebrow" data-en="// HUNTER ID" data-id="// ID HUNTER">// HUNTER ID</div><h3 id="accountHeading" data-en="Create your hunter profile" data-id="Buat profil hunter">Create your hunter profile</h3><p id="accountCurrent" hidden></p><div class="account-tabs"><button class="btn selected" id="registerTab" data-en="REGISTER" data-id="DAFTAR">REGISTER</button><button class="btn" id="loginTab" data-en="SIGN IN" data-id="MASUK">SIGN IN</button></div><form class="account-form" id="registerForm"><input id="registerName" autocomplete="nickname" maxlength="24" required><input id="registerEmail" type="email" autocomplete="email" required><input id="registerPassword" type="password" autocomplete="new-password" minlength="8" required><button class="btn primary" type="submit" data-en="CREATE PROFILE" data-id="BUAT PROFIL">CREATE PROFILE</button></form><form class="account-form" id="loginForm" hidden><input id="loginEmail" type="email" autocomplete="email" required><input id="loginPassword" type="password" autocomplete="current-password" required><button class="btn primary" type="submit" data-en="SIGN IN" data-id="MASUK">SIGN IN</button><button class="btn" id="resendConfirmation" type="button" data-en="RESEND CONFIRMATION EMAIL" data-id="KIRIM ULANG EMAIL KONFIRMASI">RESEND CONFIRMATION EMAIL</button></form><p class="account-note" data-en="Your hunter profile and progress sync online across devices. Use an email you can access." data-id="Profil hunter dan progres tersinkron online di berbagai perangkat. Gunakan email yang bisa kamu buka.">Your hunter profile and progress sync online across devices. Use an email you can access.</p><p class="account-message" id="accountMessage" role="status"></p><button class="btn" id="logoutButton" hidden data-en="SIGN OUT" data-id="KELUAR">SIGN OUT</button></section></div>
+
+  <!-- Mobile Bottom Navigation (Hevy style) -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <button class="active" data-tab="status" type="button"><span class="nav-ico">◈</span><span data-en="Status" data-id="Status">Status</span></button>
+    <button data-tab="workout" type="button"><span class="nav-ico">＋</span><span data-en="Workout" data-id="Latihan">Workout</span></button>
+    <button data-tab="history" type="button"><span class="nav-ico">◷</span><span data-en="History" data-id="Riwayat">History</span></button>
+    <button data-tab="progress" type="button"><span class="nav-ico">◢</span><span data-en="Progress" data-id="Progres">Progress</span></button>
+  </nav>
+
+  <!-- Floating resume pill when logger is minimized -->
+  <button class="resume-pill" id="resumePill" hidden type="button">
+    <span class="pulse"></span>
+    <span data-en="Resume Workout" data-id="Lanjutkan Latihan">Resume Workout</span>
+    <span class="mono" id="resumeTimer">00:00</span>
+  </button>
+
+  <!-- ACTIVE LIVE WORKOUT LOGGER OVERLAY -->
+  <section class="logger-overlay" id="loggerOverlay" aria-label="Active workout logger">
+    <header class="logger-header">
+      <button class="btn sm" id="minimizeLoggerBtn" type="button">↓</button>
+      <div style="flex:1;min-width:0">
+        <div class="eyebrow" style="font-size:9px" data-en="// LIVE SESSION" data-id="// SESI AKTIF">// LIVE SESSION</div>
+        <input class="logger-title-input" id="loggerTitle" maxlength="48" placeholder="Workout title" />
+      </div>
+      <button class="btn sm primary" id="finishWorkoutBtn" type="button" data-en="FINISH" data-id="SELESAI">FINISH</button>
+    </header>
+
+    <div class="logger-stats-strip">
+      <div class="logger-stat"><small data-en="DURATION" data-id="DURASI">DURATION</small><b id="loggerDuration">00:00</b></div>
+      <div class="logger-stat"><small data-en="VOLUME" data-id="VOLUME">VOLUME</small><b id="loggerVolume">0 kg</b></div>
+      <div class="logger-stat"><small data-en="SETS" data-id="SET">SETS</small><b id="loggerSets">0</b></div>
+    </div>
+
+    <div class="logger-body">
+      <div id="loggerExercises" style="display:grid;gap:14px"></div>
+      <button class="btn violet full" id="addExerciseBtn" type="button" data-en="＋ Add Exercise" data-id="＋ Tambah Gerakan">＋ Add Exercise</button>
+      <button class="btn danger full" id="discardWorkoutBtn" type="button" data-en="Discard Workout" data-id="Batalkan Latihan">Discard Workout</button>
+    </div>
+
+    <!-- Automatic Rest Timer Bar -->
+    <div class="rest-bar" id="restBar" hidden>
+      <div class="rest-bar-top">
+        <div>
+          <div class="eyebrow" style="font-size:9px" data-en="REST TIMER" data-id="ISTIRAHAT">REST TIMER</div>
+          <div class="rest-time" id="restTimeDisplay">01:30</div>
+        </div>
+        <div class="rest-actions">
+          <button class="btn sm" id="restMinusBtn" type="button">-15s</button>
+          <button class="btn sm" id="restPlusBtn" type="button">+15s</button>
+          <button class="btn sm primary" id="restSkipBtn" type="button" data-en="Skip" data-id="Lewati">Skip</button>
+        </div>
+      </div>
+      <div class="rest-progress"><i id="restProgressFill" style="width:100%"></i></div>
+    </div>
+  </section>
+
+  <!-- EXERCISE PICKER MODAL -->
+  <div class="overlay" id="pickerOverlay">
+    <section class="modal">
+      <div class="modal-head">
+        <h3 data-en="Add Exercise" data-id="Tambah Gerakan">Add Exercise</h3>
+        <button class="btn sm" id="closePickerBtn" type="button">✕</button>
+      </div>
+      <input class="text-input" id="pickerSearch" placeholder="Search exercise..." />
+      <div class="filter-pills" id="pickerGroups"></div>
+      <div class="picker-list" id="pickerList"></div>
+    </section>
+  </div>
+
+  <!-- ROUTINE BUILDER MODAL -->
+  <div class="overlay" id="routineOverlay">
+    <section class="modal">
+      <div class="modal-head">
+        <h3 id="routineModalTitle" data-en="New Routine" data-id="Rutinitas Baru">New Routine</h3>
+        <button class="btn sm" id="closeRoutineBtn" type="button">✕</button>
+      </div>
+      <div style="display:grid;gap:10px">
+        <input class="text-input" id="routineNameInput" maxlength="48" placeholder="Routine name (e.g. Upper Body A)" />
+        <select class="select-input" id="routineRankInput">
+          <option value="E-RANK">E-RANK</option>
+          <option value="D-RANK" selected>D-RANK</option>
+          <option value="C-RANK">C-RANK</option>
+          <option value="B-RANK">B-RANK</option>
+          <option value="A-RANK">A-RANK</option>
+          <option value="S-RANK">S-RANK</option>
+        </select>
+        <div id="routineExercisesDraft" style="display:grid;gap:6px"></div>
+        <button class="btn violet full" id="routineAddExBtn" type="button" data-en="＋ Add Exercise to Routine" data-id="＋ Tambah Gerakan">＋ Add Exercise to Routine</button>
+        <button class="btn primary full" id="saveRoutineBtn" type="button" data-en="SAVE ROUTINE" data-id="SIMPAN RUTINITAS">SAVE ROUTINE</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- WORKOUT DETAIL MODAL -->
+  <div class="overlay" id="detailOverlay">
+    <section class="modal">
+      <div class="modal-head">
+        <h3 id="detailTitle">Workout</h3>
+        <button class="btn sm" id="closeDetailBtn" type="button">✕</button>
+      </div>
+      <div id="detailMeta" style="font:10px 'DM Mono',monospace;color:var(--muted);margin-bottom:10px"></div>
+      <div id="detailBody"></div>
+    </section>
+  </div>
+
+  <!-- DUNGEON CLEAR SUMMARY MODAL -->
+  <div class="overlay" id="clearOverlay">
+    <section class="modal" style="text-align:center">
+      <div class="eyebrow" style="color:var(--lime)" data-en="// DUNGEON CLEARED" data-id="// DUNGEON SELESAI">// DUNGEON CLEARED</div>
+      <h3 id="clearTitle" style="margin-top:6px;font-size:22px">Session Complete!</h3>
+      <div class="clear-stats">
+        <div class="clear-stat"><small data-en="DURATION" data-id="DURASI">DURATION</small><b id="clearDuration">0 min</b></div>
+        <div class="clear-stat"><small data-en="VOLUME" data-id="VOLUME">VOLUME</small><b id="clearVolume">0 kg</b></div>
+        <div class="clear-stat"><small data-en="SETS" data-id="SET">SETS</small><b id="clearSets">0</b></div>
+        <div class="clear-stat xp"><small data-en="XP EARNED" data-id="XP DIDAPAT">XP EARNED</small><b id="clearXP">+0 XP</b></div>
+      </div>
+      <div id="clearPRs" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div>
+      <button class="btn primary full" id="closeClearBtn" type="button" data-en="AWESOME" data-id="MANTAP">AWESOME</button>
+    </section>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div class="overlay" id="accountOverlay">
+    <section class="modal" style="max-width:390px">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow" data-en="// HUNTER ID" data-id="// ID HUNTER">// HUNTER ID</div>
+          <h3 id="accountHeading" data-en="Create your hunter profile" data-id="Buat profil hunter">Create your hunter profile</h3>
+        </div>
+        <button class="btn sm" id="closeAccountBtn" type="button" hidden>✕</button>
+      </div>
+      <p id="accountCurrent" hidden></p>
+      <div class="account-tabs">
+        <button class="btn selected" id="registerTab" type="button" data-en="REGISTER" data-id="DAFTAR">REGISTER</button>
+        <button class="btn" id="loginTab" type="button" data-en="SIGN IN" data-id="MASUK">SIGN IN</button>
+      </div>
+      <form class="account-form" id="registerForm">
+        <input id="registerName" autocomplete="nickname" maxlength="24" required />
+        <input id="registerEmail" type="email" autocomplete="email" required />
+        <input id="registerPassword" type="password" autocomplete="new-password" minlength="8" required />
+        <button class="btn primary" type="submit" data-en="CREATE PROFILE" data-id="BUAT PROFIL">CREATE PROFILE</button>
+      </form>
+      <form class="account-form" id="loginForm" hidden>
+        <input id="loginEmail" type="email" autocomplete="email" required />
+        <input id="loginPassword" type="password" autocomplete="current-password" required />
+        <button class="btn primary" type="submit" data-en="SIGN IN" data-id="MASUK">SIGN IN</button>
+        <button class="btn" id="resendConfirmation" type="button" data-en="RESEND CONFIRMATION EMAIL" data-id="KIRIM ULANG EMAIL KONFIRMASI">RESEND CONFIRMATION EMAIL</button>
+      </form>
+      <p class="account-note" data-en="Your hunter profile and workouts sync online across devices." data-id="Profil hunter dan latihan tersinkron online di berbagai perangkat.">Your hunter profile and workouts sync online across devices.</p>
+      <p class="account-message" id="accountMessage" role="status"></p>
+      <button class="btn full" id="logoutButton" hidden type="button" data-en="SIGN OUT" data-id="KELUAR">SIGN OUT</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="exercises.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
