@@ -8,6 +8,7 @@ const accountOverlay = document.querySelector('#accountOverlay');
 const localProfileKey = 'feigProfilesV1';
 let user = null;
 let profile = null;
+let workouts = [];
 let lang = localStorage.getItem('feigLang') || 'en';
 
 const copy = [
@@ -44,6 +45,9 @@ function setLanguage(next) {
   document.querySelector('#registerPassword').placeholder = lang === 'en' ? 'Password (8+ characters)' : 'Kata sandi (min. 8 karakter)';
   document.querySelector('#loginEmail').placeholder = lang === 'en' ? 'Email address' : 'Alamat email';
   document.querySelector('#loginPassword').placeholder = lang === 'en' ? 'Password' : 'Kata sandi';
+  document.querySelectorAll('[data-en-placeholder]').forEach(element => {
+    element.placeholder = lang === 'en' ? element.dataset.enPlaceholder : element.dataset.idPlaceholder;
+  });
   render();
 }
 
@@ -70,6 +74,44 @@ function render() {
   current.hidden = !profile;
   current.textContent = profile ? (lang === 'en' ? `Signed in as ${profile.name}` : `Masuk sebagai ${profile.name}`) : '';
   document.querySelector('#logoutButton').hidden = !profile;
+  renderWorkouts();
+}
+
+function activityName(type) {
+  const labels = {
+    gym: ['Strength training / gym', 'Latihan beban / gym'],
+    run: ['Running', 'Lari'],
+    cardio: ['Cardio', 'Kardio'],
+    sport: ['Sports', 'Olahraga'],
+    other: ['Other', 'Lainnya']
+  };
+  return labels[type]?.[lang === 'en' ? 0 : 1] || type;
+}
+
+function renderWorkouts() {
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentWeek = workouts.filter(item => new Date(item.performed_at).getTime() >= weekAgo);
+  document.querySelector('#trainingMinutes').textContent = recentWeek.reduce((sum, item) => sum + Number(item.duration_minutes), 0);
+  document.querySelector('#trainingSessions').textContent = recentWeek.length;
+  const list = document.querySelector('#workoutList');
+  list.replaceChildren();
+  document.querySelector('#workoutEmpty').hidden = workouts.length > 0;
+  workouts.slice(0, 5).forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'workout-row';
+    const description = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = activityName(item.activity_type);
+    const details = document.createElement('small');
+    const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.performed_at));
+    details.textContent = item.notes ? `${date} · ${item.notes}` : date;
+    description.append(title, details);
+    const duration = document.createElement('span');
+    duration.className = 'workout-duration';
+    duration.textContent = `${item.duration_minutes} ${lang === 'en' ? 'MIN' : 'MENIT'}`;
+    row.append(description, duration);
+    list.append(row);
+  });
 }
 
 function oldLocalProfile(name) {
@@ -83,6 +125,7 @@ function oldLocalProfile(name) {
 
 async function loadProfile(authUser) {
   user = authUser;
+  workouts = [];
   const result = await supabaseClient.from('hunter_profiles').select('hunter_name,xp_total,completed,quest_date').eq('user_id', user.id).maybeSingle();
   if (result.error) throw result.error;
   if (result.data) {
@@ -99,6 +142,17 @@ async function loadProfile(authUser) {
     if (!await saveProfile()) throw new Error('Profile table is not ready yet. Run supabase-schema.sql in Supabase SQL Editor.');
   }
   render();
+  await loadWorkouts();
+}
+
+async function loadWorkouts() {
+  const { data, error } = await supabaseClient.from('workout_logs')
+    .select('id,activity_type,duration_minutes,notes,performed_at')
+    .order('performed_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  workouts = data || [];
+  renderWorkouts();
 }
 
 async function saveProfile() {
@@ -198,6 +252,37 @@ document.querySelector('#resendConfirmation').addEventListener('click', async ()
   else accountMessage('Confirmation email sent. Check your inbox and spam folder.', 'Email konfirmasi dikirim. Cek inbox dan folder spam.');
 });
 
+document.querySelector('#workoutForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!user || !profile) {
+    accountMode('register');
+    accountOverlay.classList.add('open');
+    return;
+  }
+  const button = document.querySelector('#workoutForm button[type="submit"]');
+  button.disabled = true;
+  const entry = {
+    user_id: user.id,
+    activity_type: document.querySelector('#workoutType').value,
+    duration_minutes: Number(document.querySelector('#workoutDuration').value),
+    notes: document.querySelector('#workoutNotes').value.trim() || null
+  };
+  try {
+    const { data, error } = await supabaseClient.from('workout_logs').insert(entry)
+      .select('id,activity_type,duration_minutes,notes,performed_at').single();
+    if (error) throw error;
+    workouts.unshift(data);
+    renderWorkouts();
+    document.querySelector('#workoutForm').reset();
+    document.querySelector('#workoutType').value = 'gym';
+    say(lang === 'en' ? 'Workout saved online.' : 'Latihan tersimpan online.');
+  } catch (error) {
+    say(lang === 'en' ? `Workout not saved: ${error.message}` : `Latihan belum tersimpan: ${error.message}`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelector('#accountButton').onclick = () => {
   accountMode(profile ? 'profile' : 'register');
   accountOverlay.classList.add('open');
@@ -212,6 +297,7 @@ document.querySelector('#logoutButton').onclick = async () => {
   }
   user = null;
   profile = null;
+  workouts = [];
   render();
   accountMode('login');
   accountOverlay.classList.add('open');
@@ -270,7 +356,7 @@ async function start() {
       accountOverlay.classList.remove('open');
     } catch (profileError) {
       console.error('Could not load hunter profile:', profileError.message);
-      accountMessage('Could not load your online profile. Run supabase-schema.sql in Supabase SQL Editor.', 'Profil online belum bisa dimuat. Jalankan supabase-schema.sql di SQL Editor Supabase.');
+      accountMessage('Could not load your online data. Check the workout_logs table in Supabase SQL Editor.', 'Data online belum bisa dimuat. Cek tabel workout_logs di SQL Editor Supabase.');
       accountMode('login');
       accountOverlay.classList.add('open');
     }
@@ -280,3 +366,7 @@ async function start() {
 }
 
 void start();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Web app offline shell not installed:', error)));
+}
