@@ -1072,7 +1072,39 @@ async function finishWorkout() {
     if (error) throw error;
 
     workouts.unshift(data);
-    profile.xpTotal = (Number(profile.xpTotal) || 320) + xpEarned;
+    profile.questDate = todayJakarta();
+    const completedSet = new Set(profile.completed || []);
+    const weekAgo = Date.now() - 7 * 86400000;
+    const weekSessionsCount = workouts.filter(w => new Date(w.performed_at).getTime() >= weekAgo).length;
+    const hasCardioEx = activeSession.category === 'cardio' || activeSession.category === 'run' || cleanedEx.some(e => findExercise(e.id).group === 'cardio');
+    const streakNow = computeStreak();
+
+    const autoCheck = {
+      'Move your body for 20 minutes': totalSets >= 1,
+      d_sets_12: totalSets >= 12,
+      c_vol_3000: totalVol >= 3000,
+      c_cardio_20: hasCardioEx && durationMin >= 20,
+      b_pr: prs.length >= 1,
+      b_streak_3: streakNow >= 3,
+      a_heavy_50: durationMin >= 50,
+      a_week_4: weekSessionsCount >= 4,
+      s_trial_6000: totalVol >= 6000
+    };
+
+    const autoCompletedQuests = [];
+    let questXpBonus = 0;
+    const currentLevel = prevInfo.level;
+    RANK_QUESTS.forEach(q => {
+      if (currentLevel >= q.minLevel && !completedSet.has(q.id) && autoCheck[q.id]) {
+        completedSet.add(q.id);
+        autoCompletedQuests.push(q);
+        questXpBonus += q.xp;
+      }
+    });
+
+    profile.completed = [...completedSet];
+    const totalXpGained = xpEarned + questXpBonus;
+    profile.xpTotal = (Number(profile.xpTotal) || 320) + totalXpGained;
     const newInfo = rankInfo(profile.xpTotal);
     const rankedUp = newInfo.rank !== prevInfo.rank;
     await saveProfile();
@@ -1092,8 +1124,8 @@ async function finishWorkout() {
     document.querySelector('#clearVolume').textContent = `${formatKg(totalVol)} kg`;
     document.querySelector('#clearSets').textContent = totalSets;
     document.querySelector('#clearXP').textContent = prevInfo.xpBonus > 0
-      ? `+${xpEarned} XP (+${Math.round(prevInfo.xpBonus * 100)}%)`
-      : `+${xpEarned} XP`;
+      ? `+${totalXpGained} XP (+${Math.round(prevInfo.xpBonus * 100)}%)`
+      : `+${totalXpGained} XP`;
     const prWrap = document.querySelector('#clearPRs');
     prWrap.replaceChildren();
     if (rankedUp) {
@@ -1102,6 +1134,12 @@ async function finishWorkout() {
       rChip.textContent = `▲ RANK UP: ${newInfo.rank}-RANK (${newInfo.title})`;
       prWrap.append(rChip);
     }
+    autoCompletedQuests.forEach(q => {
+      const qChip = document.createElement('span');
+      qChip.className = 'chip pr';
+      qChip.textContent = `✓ ${lang === 'en' ? q.en : q.idLabel} (+${q.xp} XP)`;
+      prWrap.append(qChip);
+    });
     prs.forEach(name => {
       const chip = document.createElement('span');
       chip.className = 'chip pr';
