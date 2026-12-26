@@ -26,6 +26,7 @@
         <button data-tab="workout" data-en="Workout" data-id="Latihan">Workout</button>
         <button data-tab="history" data-en="History" data-id="Riwayat">History</button>
         <button data-tab="progress" data-en="Progress" data-id="Progres">Progress</button>
+        <button data-tab="guild" data-en="Guild" data-id="Guild">Guild</button>
       </nav>
 
       <div class="top-right">
@@ -198,10 +199,63 @@
       </section>
     </section>
 
+    <!-- GUILD / COMMUNITY VIEW -->
+    <section class="view" id="view-guild">
+      <div class="guild-banner">
+        <div>
+          <div class="eyebrow" data-en="// HUNTER ASSOCIATION" data-id="// ASOSIASI HUNTER">// HUNTER ASSOCIATION</div>
+          <h2 data-en="Guild Leaderboard &amp; Feed" data-id="Leaderboard &amp; Aktivitas Guild">Guild Leaderboard &amp; Feed</h2>
+          <p data-en="Climb the ranking with friends and track recent dungeon clears." data-id="Naik peringkat bareng teman dan pantau sesi latihan terbaru.">Climb the ranking with friends and track recent dungeon clears.</p>
+        </div>
+        <button class="btn sm" id="refreshGuildBtn" type="button" data-en="↻ Refresh" data-id="↻ Muat Ulang">↻ Refresh</button>
+      </div>
+
+      <div class="stats-row guild-stats">
+        <div class="stat-box">
+          <label data-en="MY POSITION" data-id="POSISI SAYA">MY POSITION</label>
+          <strong id="guildMyPos">#—</strong>
+          <small data-en="overall" data-id="keseluruhan">overall</small>
+        </div>
+        <div class="stat-box">
+          <label data-en="HUNTERS" data-id="HUNTER">HUNTERS</label>
+          <strong id="guildCount">0</strong>
+          <small data-en="active" data-id="aktif">active</small>
+        </div>
+        <div class="stat-box">
+          <label data-en="GUILD 7D" data-id="GUILD 7 HARI">GUILD 7D</label>
+          <strong id="guildSessions7d">0</strong>
+          <small data-en="sessions" data-id="sesi">sessions</small>
+        </div>
+      </div>
+
+      <p class="guild-notice" id="guildNotice" hidden></p>
+
+      <div class="guild-grid">
+        <section>
+          <div class="section-head" style="margin-top:14px">
+            <h2 data-en="Leaderboard" data-id="Leaderboard">Leaderboard</h2>
+            <div class="seg-toggle">
+              <button class="active" id="lbSortXp" type="button">XP</button>
+              <button id="lbSort7d" type="button">7D</button>
+            </div>
+          </div>
+          <div class="panel" id="leaderboardList"></div>
+        </section>
+
+        <section>
+          <div class="section-head" style="margin-top:14px">
+            <h2 data-en="Community Feed" data-id="Aktivitas Komunitas">Community Feed</h2>
+            <span data-en="RECENT" data-id="TERBARU">RECENT</span>
+          </div>
+          <div class="history-list" id="communityFeedList"></div>
+        </section>
+      </div>
+    </section>
+
     <footer class="footer">
       <span>FEIG.MY.ID // HUNTER SYSTEM</span>
       <span id="clock">00:00:00 WIB</span>
-      <span>v2.0 // HEVY MODE</span>
+      <span>v2.1 // GUILD MODE</span>
     </footer>
   </main>
 
@@ -211,6 +265,7 @@
     <button data-tab="workout" type="button"><span class="nav-ico">＋</span><span data-en="Workout" data-id="Latihan">Workout</span></button>
     <button data-tab="history" type="button"><span class="nav-ico">◷</span><span data-en="History" data-id="Riwayat">History</span></button>
     <button data-tab="progress" type="button"><span class="nav-ico">◢</span><span data-en="Progress" data-id="Progres">Progress</span></button>
+    <button data-tab="guild" type="button"><span class="nav-ico">♛</span><span data-en="Guild" data-id="Guild">Guild</span></button>
   </nav>
 
   <!-- Floating resume pill when logger is minimized -->

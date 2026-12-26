@@ -154,8 +154,8 @@ button { cursor: pointer; }
   backdrop-filter: blur(18px);
   border-top: 1px solid #ffffff16;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
 }
 
 .bottom-nav button {
@@ -1270,12 +1270,146 @@ button { cursor: pointer; }
   line-height: 1.45;
 }
 
+/* Guild / Community & Leaderboard */
+.guild-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #a78bfa44;
+  background:
+    radial-gradient(circle at 90% 10%, #a78bfa24 0%, transparent 45%),
+    linear-gradient(135deg, #161c36, #0d1322);
+  border-radius: 14px;
+  padding: 18px;
+}
+.guild-banner h2 { margin: 5px 0 4px; font-size: 20px; }
+.guild-banner p { margin: 0; color: var(--muted); font-size: 12px; }
+
+.guild-stats { grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+
+.guild-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #ffbe6b44;
+  background: #ffbe6b14;
+  color: var(--orange);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.guild-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.seg-toggle {
+  display: inline-flex;
+  background: #0a101d;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg-toggle button {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font: 10px 'DM Mono', monospace;
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+.seg-toggle button.active {
+  background: var(--cyan-dim);
+  color: var(--cyan);
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid #ffffff0e;
+  border-radius: 8px;
+}
+.lb-row:last-child { border-bottom: 0; }
+.lb-row.me {
+  background: #6df0ff12;
+  border: 1px solid #6df0ff33;
+  margin: 2px 0;
+}
+
+.lb-pos {
+  font: 13px 'DM Mono', monospace;
+  font-weight: 700;
+  text-align: center;
+  color: var(--muted);
+}
+.lb-pos.top-1 { color: #ffd166; }
+.lb-pos.top-2 { color: #6df0ff; }
+.lb-pos.top-3 { color: #c4b5fd; }
+
+.lb-info b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.lb-info small {
+  display: block;
+  font: 10px 'DM Mono', monospace;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.lb-score {
+  text-align: right;
+  font: 12px 'DM Mono', monospace;
+  color: var(--cyan);
+}
+.lb-score small {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.feed-card {
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, #121a2c, #0d1320);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.feed-card.me { border-color: #6df0ff44; }
+.feed-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.feed-head b { font-size: 13px; color: var(--cyan); }
+.feed-head small { font: 10px 'DM Mono', monospace; color: var(--muted); display: block; margin-top: 2px; }
+.feed-title { font-size: 14px; font-weight: 700; margin: 0; }
+.feed-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font: 10px 'DM Mono', monospace;
+  color: #b9c8e0;
+}
+
 /* Responsive */
 @media (max-width: 820px) {
   .desktop-nav { display: none; }
   .bottom-nav { display: grid; }
-  .hero-grid, .home-grid, .progress-grid { grid-template-columns: 1fr; }
+  .hero-grid, .home-grid, .progress-grid, .guild-grid { grid-template-columns: 1fr; }
   .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .guild-stats { grid-template-columns: repeat(3, 1fr); }
   .routine-grid { grid-template-columns: 1fr; }
   .rank-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shell { padding-left: 14px; padding-right: 14px; }

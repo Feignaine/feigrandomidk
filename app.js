@@ -27,6 +27,12 @@ let pickerGroup = 'all';
 let editingRoutineId = null;
 let routineDraft = [];
 
+// Guild / Community state
+let guildLeaderboard = [];
+let guildFeed = [];
+let guildSort = 'xp'; // 'xp' | '7d'
+let guildLoaded = false;
+
 function todayJakarta() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
     timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -234,6 +240,7 @@ function switchTab(tab) {
   if (tab === 'progress') renderProgress();
   if (tab === 'history') renderHistory();
   if (tab === 'workout') renderRoutines();
+  if (tab === 'guild') void loadGuild();
 }
 
 function render() {
@@ -1524,6 +1531,198 @@ document.querySelector('#importHevyBtn').onclick = () => document.querySelector(
 document.querySelector('#hevyFileInput').onchange = event => {
   const file = event.target.files?.[0];
   if (file) void importHevyCSV(file);
+};
+
+// ==========================================
+// GUILD / COMMUNITY & LEADERBOARD
+// ==========================================
+function timeAgo(iso) {
+  const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (diffMin < 1) return lang === 'en' ? 'just now' : 'baru saja';
+  if (diffMin < 60) return lang === 'en' ? `${diffMin}m ago` : `${diffMin}m lalu`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return lang === 'en' ? `${diffHr}h ago` : `${diffHr}j lalu`;
+  const diffDay = Math.floor(diffHr / 24);
+  return lang === 'en' ? `${diffDay}d ago` : `${diffDay}h lalu`;
+}
+
+async function loadGuild() {
+  const notice = document.querySelector('#guildNotice');
+  if (!user || !profile) {
+    notice.hidden = false;
+    notice.textContent = lang === 'en'
+      ? 'Sign in to view the Guild Leaderboard and Community Feed.'
+      : 'Masuk akun untuk melihat Leaderboard Guild dan Aktivitas Komunitas.';
+    guildLeaderboard = [];
+    guildFeed = [];
+    renderGuild();
+    return;
+  }
+
+  try {
+    const [lbRes, feedRes] = await Promise.all([
+      supabaseClient.rpc('get_leaderboard'),
+      supabaseClient.rpc('get_community_feed')
+    ]);
+    if (lbRes.error) throw lbRes.error;
+    if (feedRes.error) throw feedRes.error;
+    guildLeaderboard = lbRes.data || [];
+    guildFeed = feedRes.data || [];
+    guildLoaded = true;
+    notice.hidden = true;
+  } catch (err) {
+    console.warn('Guild RPC not ready:', err?.message);
+    notice.hidden = false;
+    notice.textContent = lang === 'en'
+      ? 'Community SQL is not installed yet. Run supabase-community.sql once in Supabase SQL Editor to enable friends leaderboard & feed.'
+      : 'SQL Komunitas belum dijalankan. Jalankan supabase-community.sql sekali di SQL Editor Supabase untuk mengaktifkan leaderboard & feed teman.';
+    // Graceful local fallback showing signed-in user
+    const weekAgo = Date.now() - 7 * 86400000;
+    const myWeek = workouts.filter(w => new Date(w.performed_at).getTime() >= weekAgo);
+    guildLeaderboard = [{
+      hunter_name: profile.name,
+      xp_total: Number(profile.xpTotal) || 320,
+      sessions_7d: myWeek.length,
+      minutes_7d: myWeek.reduce((s, w) => s + (Number(w.duration_minutes) || 0), 0),
+      is_me: true
+    }];
+    guildFeed = getAllParsedSessions().slice(0, 8).map(s => ({
+      hunter_name: profile.name,
+      activity_type: s.row.activity_type,
+      duration_minutes: s.row.duration_minutes,
+      performed_at: s.row.performed_at,
+      title: s.title,
+      volume_kg: s.volume,
+      sets_count: s.setsCount,
+      pr_count: s.prs.length,
+      is_me: true
+    }));
+  }
+  renderGuild();
+}
+
+function renderGuild() {
+  const lbWrap = document.querySelector('#leaderboardList');
+  const feedWrap = document.querySelector('#communityFeedList');
+  if (!lbWrap || !feedWrap) return;
+
+  const sorted = [...guildLeaderboard].sort((a, b) => {
+    if (guildSort === '7d') {
+      const diff = (Number(b.sessions_7d) || 0) - (Number(a.sessions_7d) || 0);
+      if (diff !== 0) return diff;
+    }
+    return (Number(b.xp_total) || 0) - (Number(a.xp_total) || 0);
+  });
+
+  const myIndex = sorted.findIndex(r => r.is_me);
+  document.querySelector('#guildMyPos').textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#—';
+  document.querySelector('#guildCount').textContent = sorted.length;
+  document.querySelector('#guildSessions7d').textContent = sorted.reduce((sum, r) => sum + (Number(r.sessions_7d) || 0), 0);
+
+  lbWrap.replaceChildren();
+  if (!sorted.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = lang === 'en' ? 'No hunters ranked yet.' : 'Belum ada hunter di peringkat.';
+    lbWrap.append(empty);
+  } else {
+    sorted.forEach((h, i) => {
+      const row = document.createElement('div');
+      row.className = `lb-row${h.is_me ? ' me' : ''}`;
+
+      const pos = document.createElement('div');
+      pos.className = `lb-pos${i === 0 ? ' top-1' : i === 1 ? ' top-2' : i === 2 ? ' top-3' : ''}`;
+      pos.textContent = i === 0 ? '👑' : `#${i + 1}`;
+
+      const info = rankInfo(Number(h.xp_total) || 320);
+      const mid = document.createElement('div');
+      mid.className = 'lb-info';
+      const b = document.createElement('b');
+      const badge = document.createElement('span');
+      badge.className = `rank-q-badge rank-${info.rank}`;
+      badge.textContent = info.rank;
+      b.append(badge, document.createTextNode(h.hunter_name + (h.is_me ? (lang === 'en' ? ' (You)' : ' (Kamu)') : '')));
+      const sm = document.createElement('small');
+      sm.textContent = `LV ${info.level} · ${info.title}`;
+      mid.append(b, sm);
+
+      const score = document.createElement('div');
+      score.className = 'lb-score';
+      if (guildSort === '7d') {
+        score.innerHTML = `${Number(h.sessions_7d) || 0} ${lang === 'en' ? 'sess' : 'sesi'}<small>${Number(h.minutes_7d) || 0} min</small>`;
+      } else {
+        score.innerHTML = `${formatKg(h.xp_total)} XP<small>${Number(h.sessions_7d) || 0} ${lang === 'en' ? 'this wk' : 'minggu ini'}</small>`;
+      }
+
+      row.append(pos, mid, score);
+      lbWrap.append(row);
+    });
+  }
+
+  feedWrap.replaceChildren();
+  if (!guildFeed.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = lang === 'en' ? 'No community activity yet.' : 'Belum ada aktivitas komunitas.';
+    feedWrap.append(empty);
+  } else {
+    guildFeed.forEach(item => {
+      const card = document.createElement('article');
+      card.className = `feed-card${item.is_me ? ' me' : ''}`;
+
+      const head = document.createElement('div');
+      head.className = 'feed-head';
+      const left = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = item.hunter_name;
+      const ago = document.createElement('small');
+      ago.textContent = timeAgo(item.performed_at);
+      left.append(name, ago);
+      head.append(left);
+
+      if (Number(item.pr_count) > 0) {
+        const pr = document.createElement('span');
+        pr.className = 'chip pr';
+        pr.textContent = `★ ${item.pr_count} PR`;
+        head.append(pr);
+      }
+
+      const title = document.createElement('h4');
+      title.className = 'feed-title';
+      title.textContent = item.title || activityName(item.activity_type);
+
+      const metrics = document.createElement('div');
+      metrics.className = 'feed-metrics';
+      const parts = [`◷ ${item.duration_minutes}m`];
+      if (Number(item.volume_kg) > 0) parts.push(`⚖ ${formatKg(item.volume_kg)} kg`);
+      if (Number(item.sets_count) > 0) parts.push(`▤ ${item.sets_count} sets`);
+      parts.forEach(p => {
+        const s = document.createElement('span');
+        s.textContent = p;
+        metrics.append(s);
+      });
+
+      card.append(head, title, metrics);
+      feedWrap.append(card);
+    });
+  }
+}
+
+document.querySelector('#refreshGuildBtn').onclick = () => {
+  void loadGuild();
+  say(lang === 'en' ? 'Guild refreshed.' : 'Guild diperbarui.');
+};
+document.querySelector('#lbSortXp').onclick = () => {
+  guildSort = 'xp';
+  document.querySelector('#lbSortXp').classList.add('active');
+  document.querySelector('#lbSort7d').classList.remove('active');
+  renderGuild();
+};
+document.querySelector('#lbSort7d').onclick = () => {
+  guildSort = '7d';
+  document.querySelector('#lbSort7d').classList.add('active');
+  document.querySelector('#lbSortXp').classList.remove('active');
+  renderGuild();
 };
 
 // ==========================================
