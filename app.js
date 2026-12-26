@@ -1555,6 +1555,138 @@ document.querySelector('#hevyFileInput').onchange = event => {
 };
 
 // ==========================================
+// STRAVA CSV IMPORT (activities.csv)
+// ==========================================
+function mapStravaType(rawType) {
+  const low = (rawType || '').toLowerCase();
+  if (low.includes('run') || low.includes('walk') || low.includes('hike')) return { category: 'run', exId: 'treadmill_run' };
+  if (low.includes('ride') || low.includes('cycl') || low.includes('bike')) return { category: 'cardio', exId: 'cycling' };
+  if (low.includes('row')) return { category: 'cardio', exId: 'rowing_machine' };
+  if (low.includes('jump') || low.includes('rope')) return { category: 'cardio', exId: 'jump_rope' };
+  if (low.includes('weight') || low.includes('strength')) return { category: 'gym', exId: 'push_up' };
+  if (low.includes('swim') || low.includes('soccer') || low.includes('badminton') || low.includes('basket') || low.includes('futsal') || low.includes('tennis')) {
+    return { category: 'sport', exId: 'treadmill_run' };
+  }
+  return { category: 'cardio', exId: 'treadmill_run' };
+}
+
+async function importStravaCSV(file) {
+  if (!user || !profile) {
+    say(lang === 'en' ? 'Sign in first to import Strava.' : 'Masuk akun dulu untuk import Strava.');
+    accountMode('login');
+    accountOverlay.classList.add('open');
+    return;
+  }
+
+  const btn = document.querySelector('#importStravaBtn');
+  btn.disabled = true;
+  try {
+    const text = await file.text();
+    const rows = parseCSV(text);
+    if (rows.length < 2) {
+      say(lang === 'en' ? 'CSV file is empty.' : 'File CSV kosong.');
+      return;
+    }
+
+    const headers = rows[0].map(h => h.trim().toLowerCase());
+    const idx = name => headers.indexOf(name);
+    const iDate = idx('activity date');
+    const iName = idx('activity name');
+    const iType = idx('activity type');
+    const iMoving = idx('moving time');
+    const iElapsed = idx('elapsed time');
+    const iDist = idx('distance');
+
+    if (iDate < 0 || iType < 0) {
+      say(lang === 'en' ? 'Not a valid Strava activities.csv.' : 'Format bukan activities.csv dari Strava.');
+      return;
+    }
+
+    const existingKeys = new Set();
+    getAllParsedSessions().forEach(s => {
+      const minute = Math.floor(new Date(s.row.performed_at).getTime() / 60000);
+      existingKeys.add(`${s.title.trim().toLowerCase()}__${minute}`);
+    });
+
+    const toInsert = [];
+    let skipped = 0;
+    for (let r = 1; r < rows.length; r++) {
+      const cols = rows[r];
+      const dateRaw = (cols[iDate] || '').trim();
+      const actType = (cols[iType] || '').trim();
+      const nameRaw = (iName >= 0 ? cols[iName] : '')?.trim() || actType || 'Strava Cardio';
+      const dt = parseHevyDate(dateRaw);
+      if (!dt || !actType) continue;
+
+      const sec = Number((iMoving >= 0 && cols[iMoving]) || (iElapsed >= 0 && cols[iElapsed]) || 0);
+      const durationMin = Math.max(1, Math.min(600, Math.round((Number.isNaN(sec) || sec <= 0 ? 1800 : sec) / 60)));
+
+      // Strava distance in activities.csv is usually km (string like "5.23") or meters
+      let distKm = iDist >= 0 && cols[iDist] ? parseFloat(String(cols[iDist]).replace(',', '.')) : 0;
+      if (Number.isNaN(distKm)) distKm = 0;
+      if (distKm > 300) distKm = distKm / 1000; // convert meters if exported in meters
+
+      const title = distKm > 0 ? `${nameRaw} (${distKm.toFixed(1)} km)` : nameRaw;
+      const minute = Math.floor(dt.getTime() / 60000);
+      const dedupeKey = `${title.trim().toLowerCase()}__${minute}`;
+      if (existingKeys.has(dedupeKey)) {
+        skipped++;
+        continue;
+      }
+      existingKeys.add(dedupeKey);
+
+      const mapped = mapStravaType(actType);
+      toInsert.push({
+        user_id: user.id,
+        activity_type: mapped.category,
+        duration_minutes: durationMin,
+        performed_at: dt.toISOString(),
+        notes: JSON.stringify({
+          v: 1,
+          t: title,
+          vol: 0,
+          sc: 1,
+          prs: [],
+          ex: [{ id: mapped.exId, s: [['N', Math.round(distKm * 10) / 10, durationMin]] }]
+        })
+      });
+    }
+
+    if (!toInsert.length) {
+      say(lang === 'en' ? `No new Strava activities (${skipped} skipped).` : `Tidak ada aktivitas Strava baru (${skipped} dilewati).`);
+      return;
+    }
+
+    const inserted = [];
+    for (let i = 0; i < toInsert.length; i += 25) {
+      const chunk = toInsert.slice(i, i + 25);
+      const { data, error } = await supabaseClient.from('workout_logs')
+        .insert(chunk)
+        .select('id,activity_type,duration_minutes,notes,performed_at');
+      if (error) throw error;
+      if (data) inserted.push(...data);
+    }
+
+    await loadWorkouts();
+    render();
+    say(lang === 'en'
+      ? `Imported ${inserted.length} Strava activities (${skipped} skipped).`
+      : `Berhasil import ${inserted.length} aktivitas Strava (${skipped} dilewati).`);
+  } catch (err) {
+    say(lang === 'en' ? `Strava import failed: ${err.message}` : `Import Strava gagal: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    document.querySelector('#stravaFileInput').value = '';
+  }
+}
+
+document.querySelector('#importStravaBtn').onclick = () => document.querySelector('#stravaFileInput').click();
+document.querySelector('#stravaFileInput').onchange = event => {
+  const file = event.target.files?.[0];
+  if (file) void importStravaCSV(file);
+};
+
+// ==========================================
 // GUILD / COMMUNITY & LEADERBOARD
 // ==========================================
 function timeAgo(iso) {

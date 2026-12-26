@@ -150,9 +150,11 @@
           <h2 data-en="Workout History" data-id="Riwayat Latihan">Workout History</h2>
           <span id="historyTotalLabel">0 SESSIONS</span>
         </div>
-        <div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
           <input type="file" id="hevyFileInput" accept=".csv,text/csv" hidden />
-          <button class="btn sm violet" id="importHevyBtn" type="button" data-en="⇧ Import Hevy CSV" data-id="⇧ Import CSV Hevy">⇧ Import Hevy CSV</button>
+          <input type="file" id="stravaFileInput" accept=".csv,text/csv" hidden />
+          <button class="btn sm violet" id="importHevyBtn" type="button" data-en="⇧ Hevy CSV" data-id="⇧ CSV Hevy">⇧ Hevy CSV</button>
+          <button class="btn sm" id="importStravaBtn" type="button" style="border-color:#fc4c0288;color:#ff8a5b" data-en="⇧ Strava CSV" data-id="⇧ CSV Strava">⇧ Strava CSV</button>
         </div>
       </div>
       <div class="history-list" id="historyList"></div>
